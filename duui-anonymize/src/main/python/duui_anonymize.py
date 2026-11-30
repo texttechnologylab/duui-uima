@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import gc
 import logging
 import json
-from functools import lru_cache
+import threading
+import time
+from collections import OrderedDict
 from typing import Any, List, Optional
 
 import torch
@@ -83,8 +86,13 @@ class DUUIDocumentation(BaseModel):
 
 class Settings(BaseSettings):
     duui_tool_name: str = "DUUI Anonymize"
-    duui_tool_version: str = "1.0"
+    duui_tool_version: str = "1.2"
     default_model: str = DEFAULT_MODEL
+    # Unload a model after it has not been used for this many seconds (env: MODEL_TTL_SECONDS).
+    # Tracked per model; 0 or less disables unloading.
+    model_ttl_seconds: int = 1800
+    # Maximum number of models kept loaded at once (env: MODEL_CACHE_SIZE).
+    model_cache_size: int = 2
 
 
 settings = Settings()
@@ -98,7 +106,7 @@ app = FastAPI(
     redoc_url=None,
     title="DUUI Anonymize",
     description="PII detection and redaction for TTLab DUUI using openai/privacy-filter",
-    version="1.0",
+    version="1.2",
     terms_of_service="https://www.texttechnologylab.org/legal_notice/",
     contact={
         "name": "Ali Abusaleh",
@@ -186,17 +194,81 @@ async def post_process(raw_request: Request) -> DUUIResponse:
 # Business logic
 # ---------------------------------------------------------------------------
 
-@lru_cache(maxsize=4)
+class _PipelineCache:
+    """LRU cache of loaded pipelines that also unloads entries idle longer than ``ttl`` seconds."""
+
+    def __init__(self, ttl: int, maxsize: int) -> None:
+        self.ttl = ttl
+        self.maxsize = max(1, maxsize)
+        self._entries: OrderedDict[tuple, list] = OrderedDict()  # key -> [pipeline, last_used]
+        self._lock = threading.RLock()
+        self._sweeper: Optional[threading.Thread] = None
+
+    def get(self, key: tuple, loader):
+        with self._lock:
+            entry = self._entries.get(key)
+            if entry is None:
+                entry = [loader(), 0.0]
+                self._entries[key] = entry
+                while len(self._entries) > self.maxsize:
+                    old_key, _ = self._entries.popitem(last=False)
+                    logger.info("Unloading pipeline (cache full): %s", old_key)
+                    self._release()
+                self._start_sweeper()
+            entry[1] = time.monotonic()
+            self._entries.move_to_end(key)
+            return entry[0]
+
+    def evict_expired(self) -> None:
+        if self.ttl <= 0:
+            return
+        now = time.monotonic()
+        with self._lock:
+            expired = [k for k, (_, last_used) in self._entries.items() if now - last_used > self.ttl]
+            for key in expired:
+                del self._entries[key]
+                logger.info("Unloading pipeline (idle > %ds): %s", self.ttl, key)
+            if expired:
+                self._release()
+
+    def _start_sweeper(self) -> None:
+        if self.ttl <= 0 or self._sweeper is not None:
+            return
+        interval = min(60, max(1, self.ttl // 2))
+
+        def run() -> None:
+            while True:
+                time.sleep(interval)
+                try:
+                    self.evict_expired()
+                except Exception:
+                    logger.exception("Pipeline TTL sweep failed")
+
+        self._sweeper = threading.Thread(target=run, name="pipeline-ttl-sweeper", daemon=True)
+        self._sweeper.start()
+
+    @staticmethod
+    def _release() -> None:
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+
+_pipelines = _PipelineCache(ttl=settings.model_ttl_seconds, maxsize=settings.model_cache_size)
+
+
 def _load_pipeline(model: str, device: str, trust_remote_code: bool = False):
-    dev = 0 if device == "cuda" else -1
-    logger.info("Loading pipeline: model=%s device=%s trust_remote_code=%s", model, device, trust_remote_code)
-    return hf_pipeline(
-        task="token-classification",
-        model=model,
-        aggregation_strategy="simple",
-        device=dev,
-        trust_remote_code=trust_remote_code,
-    )
+    def load():
+        logger.info("Loading pipeline: model=%s device=%s trust_remote_code=%s", model, device, trust_remote_code)
+        return hf_pipeline(
+            task="token-classification",
+            model=model,
+            aggregation_strategy="simple",
+            device=device,
+            trust_remote_code=trust_remote_code,
+        )
+
+    return _pipelines.get((model, device, trust_remote_code), load)
 
 
 def _resolve_selection(options: dict[str, Any], text_length: int) -> Optional[tuple[int, int]]:
@@ -214,6 +286,17 @@ def _resolve_selection(options: dict[str, Any], text_length: int) -> Optional[tu
     if begin < 0 or end < begin or end > text_length:
         raise ValueError(f"selection must satisfy 0 <= begin <= end <= {text_length}")
     return begin, end
+
+
+def _parse_exclude_labels(value: Any) -> set[str]:
+    """Accept comma-separated DUUI parameters or a JSON array of labels."""
+    if value is None:
+        return set()
+    if isinstance(value, str):
+        value = value.split(",")
+    if not isinstance(value, list) or any(not isinstance(label, str) for label in value):
+        raise ValueError("exclude_labels must be a comma-separated string or an array of strings")
+    return {label.strip() for label in value if label.strip()}
 
 
 def _build_redacted(text: str, spans: list[DetectedSpan], mode: str) -> str:
@@ -245,8 +328,18 @@ def _process(request: DUUIRequest) -> DUUIResponse:
             f"Supported models: {sorted(SUPPORTED_MODELS)}"
         )
 
-    device = str(options.get("device") or ("cuda" if torch.cuda.is_available() else "cpu"))
+    device = str(options.get("device") or "").strip().lower()
+    if device in ("", "auto", "none", "null"):
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+    elif device == "gpu":
+        device = "cuda"
+    if device.startswith("cuda") and not torch.cuda.is_available():
+        raise ValueError(
+            f"device '{device}' requested but CUDA is not available "
+            f"(torch {torch.__version__}; use the CUDA image and start the container with GPU access)"
+        )
     mode = str(options.get("mode", MODE_PLACEHOLDER))
+    exclude_labels = _parse_exclude_labels(options.get("exclude_labels"))
 
     logger.info("Processing: model=%s device=%s mode=%s text_length=%d", model, device, mode, len(request.text))
     
@@ -279,6 +372,7 @@ def _process(request: DUUIRequest) -> DUUIResponse:
             placeholder=f"[{item['entity_group']}]" if mode == MODE_PLACEHOLDER else "",
         )
         for item in raw
+        if item["entity_group"] not in exclude_labels
     ]
 
     redacted_text = _build_redacted(request.text, spans, mode)

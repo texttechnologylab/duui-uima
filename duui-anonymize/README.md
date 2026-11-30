@@ -60,11 +60,24 @@ The redacted text is written to a secondary CAS view named `opf_redacted`.
 |---|---|---|---|
 | `model` | string | `openai/privacy-filter` | HuggingFace model ID — must be one of the three supported models listed above; any other value returns HTTP 400 |
 | `trust_remote_code` | bool | `false` | Required for `OpenMed/privacy-filter-nemotron` |
-| `device` | string | auto | `cpu` or `cuda` |
+| `device` | string | `auto` | `auto` (CUDA if available, else CPU), `cpu`, `cuda` (or `cuda:N` / `gpu`). `cuda` only works with the CUDA image started with GPU access (`--gpus all`); otherwise the request fails with HTTP 400 |
 | `mode` | string | `placeholder` | See modes below |
 | `placeholder` | string | `[{label}]` | Custom replacement text (placeholder mode only) |
+| `exclude_labels` | string | — | Comma-separated output labels to leave unchanged, e.g. `private_date,private_url`. Excluded labels produce no annotations. Matching is case-sensitive and model-specific |
 | `selection_begin` | int | — | Start offset of the text window to analyse |
 | `selection_end` | int | — | End offset of the text window to analyse |
+
+---
+
+## Service settings (environment variables)
+
+| Variable | Default | Description |
+|---|---|---|
+| `MODEL_TTL_SECONDS` | `1800` | Unload a loaded model after it has not been used for this many seconds (default 30 min). The timer is per model: each model is unloaded independently once it has been idle this long. The service keeps running and reloads the model on the next request. `0` disables unloading |
+| `MODEL_CACHE_SIZE` | `2` | Maximum number of models (per model/device combination) kept loaded at once; the least recently used one is unloaded when the limit is exceeded |
+| `DEFAULT_MODEL` | `openai/privacy-filter` | Model used when the request does not set `model` |
+
+Example: `docker run -e MODEL_TTL_SECONDS=600 -p 9714:9714 docker.texttechnologylab.org/duui-anonymize`
 
 ---
 
@@ -106,7 +119,12 @@ docker build -f src/main/docker/Dockerfile -t duui-anonymize:latest .
 docker run -p 9714:9714 duui-anonymize:latest
 ```
 
-GPU (CUDA 11.8) image:
+"Open" variant (does not force the `opf_redacted` view; set it with `.withTargetView(...)` instead):
+```bash
+docker build -f src/main/docker/Dockerfile --build-arg COMMUNICATION_LUA=communication_open.lua -t duui-anonymize-open:latest .
+```
+
+GPU (CUDA 13.0) image:
 ```bash
 docker build -f src/main/docker/Dockerfile-cuda -t duui-anonymize:cuda .
 docker run --gpus all -p 9714:9714 duui-anonymize:cuda
@@ -141,7 +159,7 @@ src/
       typesystem.xml        # UIMA type system
     docker/
       Dockerfile            # CPU image (python:3.10)
-      Dockerfile-cuda       # GPU image (cuda:11.8)
+      Dockerfile-cuda       # GPU image (cuda:13.0)
   test/
     java/
       AnonymizeTests.java   # JUnit 5 integration tests (service must be running)
