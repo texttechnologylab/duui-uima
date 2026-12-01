@@ -46,6 +46,18 @@
             </roles>
             <timezone>Europe/Berlin</timezone>
         </developer>
+        <developer>
+            <id>bagci</id>
+            <name>Mevlüt Bagci</name>
+            <email>bagci@em.uni-frankfurt.de</email>
+            <url>https://www.texttechnologylab.org/team/mevl%c3%bct-bagci/</url>
+            <organization>Goethe University Frankfurt / Texttechnology Lab</organization>
+            <organizationUrl>https://www.texttechnologylab.org</organizationUrl>
+            <roles>
+                <role>Research assistant</role>
+            </roles>
+            <timezone>Europe/Berlin</timezone>
+        </developer>
     </developers>
 
     <build>

@@ -121,8 +121,8 @@ Results are saved to `duui/test/target/test-output/<model>`.
 }
 
 @misc{sittardt:2025,
-  author         = {Sittardt, Coco},
-  title          = {Simple Face Anonymization as {DUUI} Component},
+  author         = {Bagci, Mevlüt and Sittardt, Coco and Mehler, Alexander},
+  title          = {Face Anonymization Tools as {DUUI} Component},
   year           = {2026},
   howpublished   = {https://github.com/texttechnologylab/duui-uima/tree/main/duui-face-anon}
 }
