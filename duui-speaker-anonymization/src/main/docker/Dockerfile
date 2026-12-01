@@ -1,4 +1,6 @@
-FROM debian:bookworm-slim
+ARG SPEAKER_ANON_BACKEND=ims
+
+FROM debian:bookworm-slim AS ims
 
 ARG MINIFORGE_VERSION=26.3.2-3
 ARG TARGETARCH
@@ -124,3 +126,64 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
 # Forward signals correctly to Uvicorn and reap orphaned child processes.
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["uvicorn", "duui_speaker_anonymization:app", "--host", "0.0.0.0", "--port", "9714"]
+
+
+FROM python:3.12-slim AS mcadams
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 NUMBA_CACHE_DIR=/tmp/numba
+WORKDIR /usr/src/app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg libsndfile1 tini \
+    && rm -rf /var/lib/apt/lists/*
+COPY src/main/python/requirements-mcadams.txt ./
+RUN pip install --no-cache-dir -r requirements-mcadams.txt
+COPY src/main/python/duui_mcadams.py ./
+COPY src/main/python/communication.lua src/main/python/typesystem.xml ./
+COPY src/main/python/anonymization/modules/mcadams.py ./anonymization/modules/
+COPY src/main/python/anonymization/modules/LICENSE.McAdams ./anonymization/modules/
+RUN python -c "import duui_mcadams" \
+    && useradd --no-create-home --uid 10001 --shell /usr/sbin/nologin app
+USER app
+EXPOSE 9714
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD python -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:9714/v1/health", timeout=3).read()'
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["uvicorn", "duui_mcadams:app", "--host", "0.0.0.0", "--port", "9714"]
+
+FROM mcadams AS voice-runtime
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends espeak-ng \
+    && rm -rf /var/lib/apt/lists/*
+COPY src/main/python/requirements-voice.txt ./
+RUN pip install --no-cache-dir -r requirements-voice.txt
+COPY src/main/python/models/download_voice_models.py /opt/download_voice_models.py
+RUN mkdir -p /opt/voice-models && espeak-ng -v en-us -s 145 -w /opt/voice-models/reference.wav \
+    "This is a synthetic reference voice for research. The speaker reads a short passage with different sounds. We compare voices while keeping the spoken words. A quiet garden, a bright morning, and a long journey provide several examples. This artificial voice is used as a consistent target for speech conversion."
+ENV VOICE_MODELS_DIR=/opt/voice-models VOICE_SOURCE_DIR=/opt/voice-code
+COPY src/main/python/voice_runtime.py src/main/python/duui_voice_conversion.py src/main/python/openvoice_runtime.py ./
+
+FROM voice-runtime AS voice-common
+RUN python /opt/download_voice_models.py common
+
+FROM voice-common AS knn_vc
+ENV VOICE_BACKEND=knn_vc
+RUN python /opt/download_voice_models.py knn_vc \
+    && python -c "from voice_runtime import load_model; load_model('cpu')"
+USER app
+CMD ["uvicorn", "duui_voice_conversion:app", "--host", "0.0.0.0", "--port", "9714"]
+
+FROM voice-common AS freevc
+ENV VOICE_BACKEND=freevc
+RUN python /opt/download_voice_models.py freevc \
+    && python -c "from voice_runtime import load_model; load_model('cpu')"
+USER app
+CMD ["uvicorn", "duui_voice_conversion:app", "--host", "0.0.0.0", "--port", "9714"]
+
+FROM voice-runtime AS openvoice
+ENV VOICE_BACKEND=openvoice
+RUN python /opt/download_voice_models.py openvoice \
+    && python -c "from voice_runtime import load_model; load_model('cpu')"
+USER app
+CMD ["uvicorn", "duui_voice_conversion:app", "--host", "0.0.0.0", "--port", "9714"]
+
+FROM ${SPEAKER_ANON_BACKEND} AS app
