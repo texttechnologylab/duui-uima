@@ -89,5 +89,22 @@
                 </featureDescription>
             </features>
         </typeDescription>
+        <typeDescription>
+            <name>org.texttechnologylab.annotation.model.MetaData</name>
+            <description/>
+            <supertypeName>org.texttechnologylab.annotation.MetaData</supertypeName>
+            <features>
+                <featureDescription>
+                    <name>ModelName</name>
+                    <description/>
+                    <rangeTypeName>uima.cas.String</rangeTypeName>
+                </featureDescription>
+                <featureDescription>
+                    <name>ModelVersion</name>
+                    <description/>
+                    <rangeTypeName>uima.cas.String</rangeTypeName>
+                </featureDescription>
+            </features>
+        </typeDescription>
     </types>
 </typeSystemDescription>

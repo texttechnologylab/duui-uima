@@ -1,0 +1,4 @@
+onnx==1.19.1
+onnxruntime-gpu[cuda,cudnn]==1.23.2
+numpy==1.26.4
+ml_dtypes==0.5.3

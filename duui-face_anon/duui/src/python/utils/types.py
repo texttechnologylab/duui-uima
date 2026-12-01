@@ -69,3 +69,6 @@ class DUUIResponse(BaseModel):
     output_images: List[ImageType] = Field(default_factory=list)
     output_videos: List[VideoType] = Field(default_factory=list)
     out_errors: List[str]
+    model_name: str = ""
+    model_version: str = ""
+    model_source: str = ""

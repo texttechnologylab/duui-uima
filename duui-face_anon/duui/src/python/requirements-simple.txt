@@ -1,0 +1,13 @@
+accelerate==1.0.1
+diffusers==0.25.1
+face-alignment==1.4.1
+fastapi==0.112.2
+huggingface-hub==0.25.2
+numpy==1.26.4
+opencv-python-headless==4.10.0.84
+pillow==10.4.0
+pydantic==2.8.2
+torch==2.4.1
+torchvision==0.19.1
+transformers==4.44.2
+uvicorn==0.20.0
