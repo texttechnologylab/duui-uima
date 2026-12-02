@@ -1,5 +1,11 @@
 """Download the resources that Coh-Metrix needs but that may not be redistributed in Git or in the Docker image.
 
+Since duui-coh-metrix 0.8.1 the resources are downloaded with the library ttlab-coh-metrix
+(https://pypi.org/project/ttlab-coh-metrix/): `ttlab-coh-metrix download <folder>`, mounted as the `external` volume (README,
+"Resources supplied by the user"). That folder also holds the NLTK data, the English MRC database and DepEdit's stan2uni.ini,
+which this script does not download. This script describes the resources of 0.8.0 and earlier; only its --clear (the CLEAR
+corpus, for refitting the CLEAR Text Easability models) is still needed.
+
 The files are written to one directory with the names the image expects (Dockerfile, DUUI_COH_METRIX_*_PATH); mount it at
 /usr/src/app/src/main/resources/external (README, "Resources supplied by the user"). Each source is pinned (commit or file)
 and checked against the SHA-256 it had when this script was written; a different file is an error. Converted files (xlsx to
