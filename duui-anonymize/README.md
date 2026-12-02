@@ -265,3 +265,16 @@ Model card PDF: https://cdn.openai.com/pdf/c66281ed-b638-456a-8ce1-97e9f5264a90/
   howpublished = {\url{https://huggingface.co/datasets/nvidia/Nemotron-PII}}
 }
 ```
+
+### jxins/nameBERT-nationality-classification
+
+```bibtex
+@article{ming2026namebert,
+  title  = {NameBERT: Scaling Name-Based Nationality Classification with LLM-Augmented Open Academic Data},
+  author = {Ming, Cong and Shi, Ruixin and Hu, Yifan},
+  year   = {2026},
+  eprint = {2604.10401},
+  archivePrefix = {arXiv},
+  primaryClass = {cs.CL}
+}
+```
