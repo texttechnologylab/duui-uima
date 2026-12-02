@@ -286,6 +286,32 @@ public class AnonymizeTests {
                 extractRedactedText());
     }
 
+    @Test
+    @DisplayName("Pseudo mode: shifts detected dates while keeping their format")
+    void testPseudoDate() throws Exception {
+        String text = "Jane Doe was born on March 15, 1990 in Chicago.";
+        createCas("en", text);
+
+        composer.add(new DUUIRemoteDriver.Component(SERVICE_URL)
+                .withParameter("mode", "pseudo"));
+        composer.run(cas);
+
+        Collection<Anomaly> anomalies = collectAnomalies();
+        Anomaly dateSpan = anomalies.stream()
+                .filter(a -> "private_date".equals(a.getCategory()))
+                .findFirst().orElseThrow();
+        String original = dateSpan.getCoveredText().strip();
+        String shifted = dateSpan.getDescription();
+        assertNotEquals(original, shifted, "Shifted date should differ from the original");
+        assertNotEquals("[private_date]", shifted, "Parseable date should not fall back to placeholder");
+
+        String redacted = extractRedactedText();
+        assertFalse(redacted.contains("March 15, 1990"),
+                "Redacted text should not contain the original date");
+        assertTrue(redacted.contains(shifted),
+                "Redacted text should contain the shifted date replacement");
+    }
+
     // -------------------------------------------------------------------
     // PII type tests  (mode=placeholder so description = [category])
     // -------------------------------------------------------------------

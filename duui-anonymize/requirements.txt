@@ -16,3 +16,5 @@ huggingface-hub==1.33.0
 Faker==40.63.0
 pycountry==26.2.16
 unicodedataplus==16.0.0.post1
+dateparser==1.5.1
+babel==2.19.0

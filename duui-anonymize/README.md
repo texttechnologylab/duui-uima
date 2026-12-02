@@ -88,13 +88,15 @@ Example: `docker run -e MODEL_TTL_SECONDS=600 -p 9714:9714 docker.texttechnology
 |---|---|
 | `placeholder` **(default)** | Detected spans replaced with `[label]`, e.g. `[private_person]` |
 | `remove` | Detected spans deleted from the text |
-| `pseudo` | Detected personal names are replaced with random Faker names. Repeated names reuse the same replacement within the document. Other detected spans use the same `[label]` replacements as placeholder mode. |
+| `pseudo` | Detected personal names are replaced with random Faker names (repeated names reuse the same replacement within the document); detected dates are shifted by a random number of whole weeks (same offset for the whole document), keeping their format; year-only dates stay unchanged, unparseable dates use the placeholder. Other detected spans use the same `[label]` replacements as placeholder mode. |
 
 With `pseudo_use_nationality` enabled, pseudo mode prefers a Faker name provider for the predicted country, then tries a name provider in the same language. For example, Jordan falls back to the generic Arabic name provider (`ar_AA`). If neither is available, pseudo mode uses Faker's default locale. With `pseudo_use_nationality` set to `false`, it uses the default Faker locale for Latin-script names and selects a script-compatible provider for supported non-Latin scripts.
 
 Pseudo mode preserves the source name's writing script. When an Arabic locale is selected for a Latin-script name, a custom Faker provider combines given names and surnames from a bundled list of attested Latin spellings. The list comes from the [Bayanat Labs Arabic–Latin Name Variants dataset](https://huggingface.co/datasets/Bayanat-Labs/arabic-latin-name-variants/tree/ceb1906e957768dbd36f21bf53ec8230eaebaaf3) (CC0 1.0, derived from Wikidata). If the provider cannot produce a replacement in the source script, pseudo mode uses the label placeholder.
 
 The first pseudo request containing a name with `pseudo_use_nationality` enabled loads the 712 MB NameBERT checkpoint from the Hugging Face cache or downloads it if needed. NameBERT uses the request's `device` and runs inference locally. Its weights are for noncommercial research use. See the [NameBERT paper](https://proceedings.mlr.press/v318/ming26a.html) and [weight terms and attribution](https://github.com/Ruixin-J-Shi/nameBERT_nationality_classification/blob/main/DATA_TERMS.md).
+
+Date shifting is pseudonymization, not anonymization: because all detected dates in a document share one offset, a date the model misses can reveal the offset when compared with a shifted date.
 
 ---
 

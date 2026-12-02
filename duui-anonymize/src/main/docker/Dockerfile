@@ -11,6 +11,7 @@ ARG COMMUNICATION_LUA=communication.lua
 COPY ./src/main/python/${COMMUNICATION_LUA} ./communication.lua
 COPY ./src/main/python/duui_anonymize.py ./duui_anonymize.py
 COPY ./src/main/python/arabic_latin_names.py ./arabic_latin_names.py
+COPY ./src/main/python/date_pseudonymizer.py ./date_pseudonymizer.py
 COPY ./src/main/python/typesystem.xml ./typesystem.xml
 COPY ./requirements.txt ./requirements.txt
 

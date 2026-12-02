@@ -3,6 +3,7 @@ from __future__ import annotations
 import gc
 import logging
 import json
+import random
 import re
 import threading
 import time
@@ -30,6 +31,7 @@ from transformers import pipeline as hf_pipeline
 from unicodedataplus import script
 
 from arabic_latin_names import ArabicLatinNameProvider
+from date_pseudonymizer import document_date_hints, shift_date
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
@@ -51,6 +53,9 @@ MODE_PSEUDO = "pseudo"
 NAME_PART_LABELS = {"first_name", "last_name"}
 NAME_LABELS = {"private_person", "person", "person_name", "person_alias"} | NAME_PART_LABELS
 NAME_FRAGMENT_LABELS = NAME_LABELS | {"user_name"}
+DATE_LABELS = {"private_date", "date", "date_of_birth", "date_time"}
+_DATE_SHIFT_WEEKS = tuple(weeks for weeks in range(-52, 53) if weeks != 0)
+_SYSTEM_RANDOM = random.SystemRandom()
 NAME_JOINERS = "-'’‐‑"
 NAME_TITLES = re.compile(r"^(?:(?:dr|prof|mr|mrs|ms|mx)\.\s+)+", re.IGNORECASE)
 FAKER_PERSON_LOCALES = find_available_locales(["faker.providers.person"])
@@ -134,7 +139,7 @@ class DUUIDocumentation(BaseModel):
 
 class Settings(BaseSettings):
     duui_tool_name: str = "DUUI Anonymize"
-    duui_tool_version: str = "1.2"
+    duui_tool_version: str = "1.3"
     default_model: str = DEFAULT_MODEL
     # Unload a model after it has not been used for this many seconds (env: MODEL_TTL_SECONDS).
     # Tracked per model; 0 or less disables unloading.
@@ -154,7 +159,7 @@ app = FastAPI(
     redoc_url=None,
     title="DUUI Anonymize",
     description="PII detection and redaction for TTLab DUUI using openai/privacy-filter",
-    version="1.2",
+    version="1.3",
     terms_of_service="https://www.texttechnologylab.org/legal_notice/",
     contact={
         "name": "Ali Abusaleh",
@@ -425,6 +430,54 @@ def _merge_name_fragments(text: str, spans: list[DetectedSpan], excluded: set[st
     return merged
 
 
+def _merge_date_fragments(
+    text: str, spans: list[DetectedSpan], excluded: set[str] | None = None,
+) -> list[DetectedSpan]:
+    excluded = excluded or set()
+    merged: list[DetectedSpan] = []
+    for span in sorted(spans, key=lambda item: item.start):
+        if not merged or span.label in excluded or span.label.casefold() not in DATE_LABELS:
+            merged.append(span)
+            continue
+        previous = merged[-1]
+        if (
+            previous.label in excluded
+            or previous.label.casefold() not in DATE_LABELS
+            or previous.end > span.start
+            or text[previous.end:span.start].strip()
+        ):
+            merged.append(span)
+            continue
+        label = previous.label
+        merged[-1] = DetectedSpan(
+            label=label,
+            start=previous.start,
+            end=span.end,
+            text=text[previous.start:span.end].strip(),
+            placeholder=f"[{label}]",
+        )
+    return merged
+
+
+def _random_date_offset_days() -> int:
+    return _SYSTEM_RANDOM.choice(_DATE_SHIFT_WEEKS) * 7
+
+
+def _pseudonymize_dates(text: str, spans: list[DetectedSpan]) -> None:
+    date_spans = [span for span in spans if span.label.casefold() in DATE_LABELS]
+    if not date_spans:
+        return
+    raw_dates = [text[span.start:span.end].strip() for span in date_spans]
+    languages, date_order = document_date_hints([raw for raw in raw_dates if raw])
+    offset_days = _random_date_offset_days()
+    for span, raw_date in zip(date_spans, raw_dates):
+        if not raw_date:
+            continue
+        shifted = shift_date(raw_date, offset_days, languages=languages, date_order=date_order)
+        if shifted is not None:
+            span.placeholder = shifted
+
+
 def _name_part_links(
     name_keys: set[tuple[str, str]], split_names: dict[str, tuple[str, str]] | None = None,
 ) -> dict[tuple[str, str], tuple[str, str]]:
@@ -689,11 +742,14 @@ def _process(request: DUUIRequest) -> DUUIResponse:
         )
         for item in raw
     ]
-    if mode == MODE_PSEUDO and model != DEFAULT_MODEL:
-        spans = _merge_name_fragments(request.text, spans, exclude_labels)
+    if mode == MODE_PSEUDO:
+        if model != DEFAULT_MODEL:
+            spans = _merge_name_fragments(request.text, spans, exclude_labels)
+        spans = _merge_date_fragments(request.text, spans, exclude_labels)
     spans = [span for span in spans if span.label not in exclude_labels]
     if mode == MODE_PSEUDO:
         _pseudonymize_names(request.text, spans, device, use_nationality=pseudo_use_nationality == "true")
+        _pseudonymize_dates(request.text, spans)
 
     redacted_text = _build_redacted(request.text, spans, mode)
     if sel is not None:
