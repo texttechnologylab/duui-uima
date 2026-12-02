@@ -49,6 +49,7 @@ SUPPORTED_MODELS = {
 MODE_REMOVE = "remove"
 MODE_PLACEHOLDER = "placeholder"  # default: replace with [category]
 MODE_PSEUDO = "pseudo"
+PSEUDO_TYPES = frozenset({"name", "date"})
 
 NAME_PART_LABELS = {"first_name", "last_name"}
 NAME_LABELS = {"private_person", "person", "person_name", "person_alias"} | NAME_PART_LABELS
@@ -373,15 +374,23 @@ def _resolve_selection(options: dict[str, Any], text_length: int) -> Optional[tu
     return begin, end
 
 
-def _parse_exclude_labels(value: Any) -> set[str]:
-    """Accept comma-separated DUUI parameters or a JSON array of labels."""
+def _parse_string_list(value: Any, option_name: str) -> set[str]:
+    """Accept comma-separated DUUI parameters or a JSON array of strings."""
     if value is None:
         return set()
     if isinstance(value, str):
         value = value.split(",")
-    if not isinstance(value, list) or any(not isinstance(label, str) for label in value):
-        raise ValueError("exclude_labels must be a comma-separated string or an array of strings")
-    return {label.strip() for label in value if label.strip()}
+    if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
+        raise ValueError(f"{option_name} must be a comma-separated string or an array of strings")
+    return {item.strip() for item in value if item.strip()}
+
+
+def _parse_pseudo_types(value: Any) -> set[str]:
+    items = {item.lower() for item in _parse_string_list(value, "pseudo_types")}
+    unknown = items - PSEUDO_TYPES - {"all"}
+    if unknown:
+        raise ValueError(f"Unsupported pseudo_types: {sorted(unknown)}. Supported: {sorted(PSEUDO_TYPES | {'all'})}")
+    return set(PSEUDO_TYPES) if not items or "all" in items else items
 
 
 def _trimmed_bounds(text: str, span: DetectedSpan) -> tuple[int, int]:
@@ -717,7 +726,8 @@ def _process(request: DUUIRequest) -> DUUIResponse:
     pseudo_use_nationality = str(options.get("pseudo_use_nationality", True)).strip().lower()
     if mode == MODE_PSEUDO and pseudo_use_nationality not in {"true", "false"}:
         raise ValueError("pseudo_use_nationality must be true or false")
-    exclude_labels = _parse_exclude_labels(options.get("exclude_labels"))
+    pseudo_types = _parse_pseudo_types(options.get("pseudo_types")) if mode == MODE_PSEUDO else set()
+    exclude_labels = _parse_string_list(options.get("exclude_labels"), "exclude_labels")
 
     logger.info("Processing: model=%s device=%s mode=%s text_length=%d", model, device, mode, len(request.text))
     
@@ -742,13 +752,14 @@ def _process(request: DUUIRequest) -> DUUIResponse:
         )
         for item in raw
     ]
-    if mode == MODE_PSEUDO:
-        if model != DEFAULT_MODEL:
-            spans = _merge_name_fragments(request.text, spans, exclude_labels)
+    if "name" in pseudo_types and model != DEFAULT_MODEL:
+        spans = _merge_name_fragments(request.text, spans, exclude_labels)
+    if "date" in pseudo_types:
         spans = _merge_date_fragments(request.text, spans, exclude_labels)
     spans = [span for span in spans if span.label not in exclude_labels]
-    if mode == MODE_PSEUDO:
+    if "name" in pseudo_types:
         _pseudonymize_names(request.text, spans, device, use_nationality=pseudo_use_nationality == "true")
+    if "date" in pseudo_types:
         _pseudonymize_dates(request.text, spans)
 
     redacted_text = _build_redacted(request.text, spans, mode)

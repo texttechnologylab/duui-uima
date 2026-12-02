@@ -62,6 +62,7 @@ The redacted text is written to a secondary CAS view named `opf_redacted`.
 | `trust_remote_code` | bool | `false` | Required for `OpenMed/privacy-filter-nemotron` |
 | `device` | string | `auto` | `auto` (CUDA if available, else CPU), `cpu`, `cuda` (or `cuda:N` / `gpu`). `cuda` only works with the CUDA image started with GPU access (`--gpus all`); otherwise the request fails with HTTP 400 |
 | `mode` | string | `placeholder` | See modes below |
+| `pseudo_types` | string | `all` | In pseudo mode, comma-separated types to pseudonymize (`name`, `date`, or `all`). Unselected types use the `[label]` placeholder |
 | `pseudo_use_nationality` | bool | `true` | In pseudo mode, use NameBERT to select the Faker locale. Set to `false` to choose a Faker locale by writing script and skip NameBERT |
 | `placeholder` | string | `[{label}]` | Custom replacement text (placeholder mode only) |
 | `exclude_labels` | string | — | Comma-separated output labels to leave unchanged, e.g. `private_date,private_url`. Excluded labels produce no annotations. Matching is case-sensitive and model-specific |

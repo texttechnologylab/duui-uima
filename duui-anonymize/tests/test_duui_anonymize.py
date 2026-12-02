@@ -78,6 +78,12 @@ class AnonymizeServiceTests(unittest.TestCase):
                 self.process({"exclude_labels": value})
         with self.assertRaisesRegex(ValueError, "pseudo_use_nationality must be true or false"):
             self.process({"mode": "pseudo", "pseudo_use_nationality": "maybe"})
+        for value in [True, 42, {}, ["name", 42]]:
+            with self.assertRaisesRegex(ValueError, "pseudo_types must be"):
+                self.process({"mode": "pseudo", "pseudo_types": value})
+        for value in ["email", "all,email", ["name", "unknown"]]:
+            with self.assertRaisesRegex(ValueError, "Unsupported pseudo_types"):
+                self.process({"mode": "pseudo", "pseudo_types": value})
         self.assertEqual(self.process({"mode": "pseudo"}, text="").redacted_text, "")
         self.pipeline.assert_not_called()
 
@@ -195,6 +201,25 @@ class AnonymizeServiceTests(unittest.TestCase):
             self.set_detections(text, [("private_date", d) for d in dates])
             with patch.object(service, "_random_date_offset_days", return_value=offset):
                 self.assertEqual([s.placeholder for s in self.process({"mode": "pseudo"}, text=text).detected_spans], expected)
+
+    def test_pseudo_types_selection(self):
+        text = "Alice born on 1990-03-15."
+        self.set_detections(text, [("private_person", "Alice"), ("private_date", "1990-03-15")])
+        faker = Mock(first_name=Mock(return_value="Lina"))
+        with patch.object(service, "Faker", return_value=faker), \
+                patch.object(service, "_random_date_offset_days", return_value=-70):
+            for opts in [{}, {"pseudo_types": ""}, {"pseudo_types": "all"}, {"pseudo_types": "DATE, name"},
+                         {"pseudo_types": ["name", "date"]}]:
+                r = self.process({"mode": "pseudo", "pseudo_use_nationality": False, **opts}, text=text)
+                self.assertEqual(r.redacted_text, "Lina born on 1990-01-04.")
+            r = self.process({"mode": "pseudo", "pseudo_use_nationality": False, "pseudo_types": "name"}, text=text)
+            self.assertEqual(r.redacted_text, "Lina born on [private_date].")
+            with patch.object(service, "_load_namebert") as load_nb:
+                r = self.process({"mode": "pseudo", "pseudo_types": "date"}, text=text)
+                load_nb.assert_not_called()
+            self.assertEqual(r.redacted_text, "[private_person] born on 1990-01-04.")
+            self.assertEqual(self.process({"mode": "placeholder", "pseudo_types": "invalid"}, text=text).redacted_text,
+                             "[private_person] born on [private_date].")
 
 
 if __name__ == "__main__":
