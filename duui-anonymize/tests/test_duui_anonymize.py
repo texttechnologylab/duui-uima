@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import sys
 import unittest
+from collections import defaultdict
 from unittest.mock import Mock, patch
 
 
@@ -220,6 +221,37 @@ class AnonymizeServiceTests(unittest.TestCase):
             self.assertEqual(r.redacted_text, "[private_person] born on 1990-01-04.")
             self.assertEqual(self.process({"mode": "placeholder", "pseudo_types": "invalid"}, text=text).redacted_text,
                              "[private_person] born on [private_date].")
+
+    def test_pseudo_long_text_consistent_across_document(self):
+        people = [("Xanthe", "Quillfeather"), ("Bodric", "Vantwerp"), ("Ilsabet", "Morrowind"),
+                  ("Toralf", "Brindlecombe"), ("Ysolde", "Kettleborne"), ("Ambrus", "Fenwhistle")]
+        paras, items = [], []
+        for i in range(40):
+            (af, al), (bf, bl) = people[i % 6], people[(i * 5 + 1) % 6]
+            day = 1 + i % 27
+            paras.append(f"Paragraph {i}: {af} {al} wrote to {bf} on {day} May 2024 about the budget. "
+                         f"{bl} replied that {af} should check the spreadsheet before the board meeting. " * 3)
+            items += [("private_person", f"{af} {al}"), ("private_person", bf), ("private_date", f"{day} May 2024"),
+                      ("private_person", bl), ("private_person", af)] * 3
+        text = "\n\n".join(paras)
+        self.assertGreater(len(text), 15000)
+        self.set_detections(text, items)
+        with patch.object(service, "_random_date_offset_days", return_value=-70):
+            r = self.process({"mode": "pseudo", "pseudo_use_nationality": False}, text=text)
+
+        self.assertEqual(len(r.detected_spans), len(items))
+        mapping = defaultdict(set)
+        for span in r.detected_spans:
+            mapping[text[span.start:span.end]].add(span.placeholder)
+        self.assertTrue(all(len(reps) == 1 for reps in mapping.values()), mapping)
+        for first, last in people:
+            full, = mapping[f"{first} {last}"]
+            self.assertEqual(mapping[first], {full.split()[0]})
+            self.assertEqual(mapping[last], {full.split()[-1]})
+            self.assertNotRegex(r.redacted_text, rf"\b({first}|{last})\b")
+        self.assertEqual(mapping["1 May 2024"], {"21 February 2024"})
+        self.assertEqual(mapping["27 May 2024"], {"18 March 2024"})
+        self.assertEqual(r.redacted_text.count("Paragraph "), 120)
 
 
 if __name__ == "__main__":
