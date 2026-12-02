@@ -144,12 +144,10 @@ INDEX_CATALOG: List[Tuple[int, str, str, str, str, str, Optional[str]]] = [
     (60, "Situation Model", "SMCAUSvp", "SMCAUSvp_{verbs}_{connectives}", "counterpart", "counterpart", "CAUSVP"),
     (61, "Situation Model", "SMINTEp", "SMINTEp_{verbs}", "original", "counterpart", "INTEi"),
     (62, "Situation Model", "SMCAUSr", "SMCAUSr_{verbs}_{connectives}", "counterpart", "counterpart", "CAUSC"),
-    # Remark (coh-metrix_resurrection, 2026-11-05): this label names an LLM-generated list (_LLMlist) for SMINTEr's particles. The
-    # original implementer's answers (docs/label-scheme.md, "Resolved questions") call only the DRNEG lists and the causal particle
-    # lists (SMCAUSvp, SMCAUSr) LLM-generated. Are the intentional particle lists LLM-generated too (English "in order (not) to",
-    # "so as (not) to"; German "auf dass", plus "um ... zu" counted by the tag of "um", KOUI, since the code review of 2026-10-31)?
-    # If not, the label should drop _LLMlist (SMINTEr_{verbs}).
-    (63, "Situation Model", "SMINTEr", "SMINTEr_{verbs}_LLMlist", "original", "counterpart", "INTEC"),
+    # SMINTEr's intentional particles are purpose clauses read on the dependency parse since 0.8.0 (coh-metrix_resurrection
+    # 0.6.2-py; cohmetrix_core._purpose_markers), no longer a word list, so the label names only the verb inventory (until 0.7.0
+    # SMINTEr_{verbs}_LLMlist; README, "Index definitions and deviations").
+    (63, "Situation Model", "SMINTEr", "SMINTEr_{verbs}", "original", "counterpart", "INTEC"),
     (64, "Situation Model", "SMCAUSlsa", "SMCAUSlsa_EMB_{vectors}", "emb", "emb", "CAUSLSA"),
     (65, "Situation Model", "SMCAUSwn", "SMCAUSwn_{wn}", "original", "counterpart", "CAUSWN"),
     (66, "Situation Model", "SMTEMP", "SMTEMP_{temporal}", "llmlist", "llmlist", "TEMPta"),
@@ -480,6 +478,12 @@ FALLBACK_KEYS = frozenset(key for _, key, *_ in VARIANTS if key.endswith(("@LLMl
 MODEL_INPUTS_CHANGED = {"de": (), "en": ()}
 REFIT_PENDING = ("not computed: the Text Easability model {model} was fitted on inputs computed differently ({inputs}); it is not "
                  "used until it is refitted on this component's values")
+# The same for the CLEAR models (CLEAR_MODELS, the records <key>@CLEAR), fitted on the values of 0.6.0 (2026-11-04). 0.8.0 computes
+# their input SMINTEr differently (intentional particles as purpose clauses on the parse, coh-metrix_resurrection 0.6.2-py; label
+# SMINTEr_WN / SMINTEr_GN instead of ..._LLMlist): on 460 English texts the components would shift by up to 2.2 z units with the old
+# weights. The records are None with REFIT_PENDING until the models are refitted on this component's values (README,
+# "Refitting the CLEAR variants"); then empty the list of the language.
+CLEAR_INPUTS_CHANGED = {"de": ("SMINTEr",), "en": ("SMINTEr",)}
 
 # Best effort without UD (README, "Best effort without UD"): spaCy's TIGER (de) / ClearNLP (en) relations are mapped to UD
 # (ud_mapping); the records that read the relations name the mapping as a method group after the public label, e.g.
@@ -541,6 +545,18 @@ _NEW_IN = {"de": {"WRDIMGc"}, "en": set()}
 # the version of each record per language (README, "Index version")
 VERSIONS = {lang: {r.key: "2.0" if r.key in _MAJOR else "1.0" if r.key in _NEW | _NEW_IN[lang] else "1.1" for r in RECORDS}
             for lang in _ALL}
+# 0.8.0 (coh-metrix_resurrection 0.6.2-py to 0.6.4-py). Major: SMINTEr's intentional particles are purpose clauses read on the
+# parse, no longer a word list (label without _LLMlist). Minor, the values change and the meaning stays: ARI's strokes include
+# punctuation marks and Linsear Write counts surface words, in both languages; English Dale-Chall counts regular inflections of
+# listed words as familiar (README, "Readability formulas and textstat"). The _TEXTSTAT variants are unchanged.
+_MAJOR_080 = {"SMINTEr"}
+_MINOR_080 = {"de": {"RDARI", "RDLW"}, "en": {"RDARI", "RDLW", "RDDCRS"}}
+for _lang in _ALL:
+    for _key in _MAJOR_080:
+        VERSIONS[_lang][_key] = f"{int(VERSIONS[_lang][_key].split('.')[0]) + 1}.0"
+    for _key in _MINOR_080[_lang]:
+        _major, _minor = VERSIONS[_lang][_key].split(".")
+        VERSIONS[_lang][_key] = f"{_major}.{int(_minor) + 1}"
 assert DEPENDENCY_KEYS <= RECORD_BY_KEY.keys(), sorted(DEPENDENCY_KEYS - RECORD_BY_KEY.keys())
 
 # label_ttlab is unique per output (README, "Index labels"): checked for both languages, with and without GermaNet
@@ -1024,11 +1040,12 @@ def post_process(request: TextImagerRequest) -> TextImagerResponse:
     core_request = _core_request(request, lang, vectors_group)
 
     # the core keys of the selected records; the Text Easability components need their model's inputs (main and CLEAR
-    # models); none of them on mapped input, nor the main ones while their model is not refitted (MODEL_INPUTS_CHANGED)
+    # models); none of them on mapped input, nor while their model is not refitted (MODEL_INPUTS_CHANGED, CLEAR_INPUTS_CHANGED)
     pending = MODEL_INPUTS_CHANGED.get(lang)
+    clear_pending = CLEAR_INPUTS_CHANGED.get(lang)
     pc_main = output & EASABILITY_KEYS if scheme == "UD" and not pending else frozenset()
     clear_keys = {key for key in output if key.endswith("@CLEAR")}
-    pc_clear = clear_keys if scheme == "UD" else set()
+    pc_clear = clear_keys if scheme == "UD" and not clear_pending else set()
     wanted = {key for key in output if key not in EASABILITY_KEYS and key not in clear_keys}
     if pc_main:
         wanted |= _model_inputs(lang)
@@ -1041,6 +1058,9 @@ def post_process(request: TextImagerRequest) -> TextImagerResponse:
         model = (core.easability_models.get(lang) or {}).get("model_id", "")
         results.update({key: (None, REFIT_PENDING.format(model=model, inputs=", ".join(pending)))
                         for key in output & EASABILITY_KEYS})
+    if scheme == "UD" and clear_pending:
+        model = (CLEAR_MODELS.get(lang) or {}).get("model_id", "")
+        results.update({key: (None, REFIT_PENDING.format(model=model, inputs=", ".join(clear_pending))) for key in clear_keys})
     if pc_main:
         try:
             results.update(_easability(results, lang, core_request.vectors))

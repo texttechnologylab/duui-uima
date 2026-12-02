@@ -1,7 +1,9 @@
 """The computation of the Coh-Metrix indices (Coh-Metrix 0.4.0-py core, PR #305): German and English read in Universal
 Dependencies. `compute(request, wanted)` gives {key: (value, error)} for the wanted index keys and runs only the steps they
 need (KEY_BLOCK, BLOCK_DEPS). Labels, variants, the Text Easability components and the service are in duui.py. Resources are
-read at import from the paths in `settings` (environment variables DUUI_COH_METRIX_*_PATH of the container)."""
+read at import from the paths in `settings` (environment variables DUUI_COH_METRIX_*_PATH of the container). Since 0.8.0
+SMINTEr's purpose clauses of coh-metrix_resurrection 0.6.2-py (_purpose_markers) and the readability counts of its 0.6.3-py and
+0.6.4-py (_readability_scores, _en_dc_base_forms)."""
 import bisect
 import csv
 import json
@@ -595,8 +597,9 @@ def cm_deswlltd(paragraphs: List[Paragraph]) -> Optional[float]:
 # so RDFRE and RDFKGL follow from DESSL and DESWLsy as Coh-Metrix 3.0 defines them. Formula constants, thresholds and easy-word lists
 # as in textstat 0.7.12 (backend/metrics; for German its resources/de list of 2,579 words): FRE with Amstad's German constants;
 # polysyllabic (SMOG, Wiener Sachtextformel) = 3 or more syllables; difficult = not an easy word and 3 or more syllables (Fog), 2 or
-# more (Spache), any (Dale-Chall); Linsear Write on the first 100 words and the sentences they reach. ARI counts letters and digits per
-# word, Coleman-Liau and the Wiener long words (more than 6) letters only.
+# more (Spache), any (Dale-Chall); Linsear Write on the first 100 words and the sentences they reach, in surface words since
+# 0.8.0. ARI counts every character but white space, punctuation marks included (since 0.8.0; letters and digits before),
+# Coleman-Liau and the Wiener long words (more than 6) letters only.
 _FRE_CONSTANTS = {"de": (180.0, 1.0, 58.5), "en": (206.835, 1.015, 84.6)}
 _EASY_WORDS: Dict[str, Set[str]] = {}
 
@@ -606,6 +609,27 @@ def _easy_words(lang: str) -> Set[str]:
         with open(Path(textstat.__file__).parent / "resources" / lang / "easy_words.txt", encoding="utf-8") as fh:
             _EASY_WORDS[lang] = {line.strip() for line in fh}
     return _EASY_WORDS[lang]
+
+
+def _en_dc_base_forms(word: str) -> Set[str]:
+    """Base forms a regular inflection of an English word can come from, for the Dale-Chall count (since 0.8.0, from
+    coh-metrix_resurrection 0.6.3-py): Dale & Chall (1948) count regular noun plurals, regular past tense and
+    progressive (-ing) forms of a word on the list as familiar, since the list holds base forms. Candidates: -s / -es / -ies -> y;
+    -ed / -ied -> y; -ing; with a final e restored and a doubled consonant undone ("hired" -> "hire", "hopped" -> "hop",
+    "making" -> "make"); stems of at least two letters ("doing", "tried"). No bare -d: it adds nothing to -ed with a restored e
+    and makes non-inflections familiar ("fund" -> "fun", "tend" -> "ten"). Irregular forms the list needs are on it ("went",
+    "children"); possessives are already handled, as "'s" is a token of its own here."""
+    out = set()
+    for suf, rep in (("ies", "y"), ("es", ""), ("s", "")):
+        if word.endswith(suf) and len(word) > len(suf) + 1:
+            out.add(word[:-len(suf)] + rep)
+    for suf in ("ied", "ed", "ing"):
+        if word.endswith(suf) and len(word) >= len(suf) + 2:
+            stem = word[:-len(suf)]
+            out |= {stem + "y"} if suf == "ied" else {stem, stem + "e"}
+            if len(stem) > 2 and stem[-1] == stem[-2]:
+                out.add(stem[:-1])
+    return out
 
 
 def _readability_scores(paragraphs: List[Paragraph], lang: str) -> Dict[str, float]:
@@ -618,37 +642,52 @@ def _readability_scores(paragraphs: List[Paragraph], lang: str) -> Dict[str, flo
     # looked up with it ("don't") where the list has the pair
     surface = _surface_words(paragraphs)
     letters = [0 if cont else sum(c.isalpha() for c in sf) for _, sf, cont in surface]
-    alnum = [0 if cont else sum(c.isalnum() for c in sf) for _, sf, cont in surface]
+    # ARI's strokes (since 0.8.0, from coh-metrix_resurrection 0.6.4-py): every character but white space, punctuation marks
+    # included, as in Smith & Senter (1967, p. 7) and textstat; before, letters and digits only. A split contraction's surface
+    # counts once.
+    strokes = (sum(0 if cont else sum(not c.isspace() for c in sf) for _, sf, cont in surface)
+               + sum(not c.isspace() for p in paragraphs for s in p.sentences for t in s.tokens if t.is_punct for c in t.text or ""))
     easy = _easy_words(lang)
     clitic = lambda t: (t.text or "").lower().replace("’", "'") in _EN_CLITICS
-    hard = []
+    # attached: part of the word before it (a further word of a split contraction, an English clitic)
+    attached, hard = [], []
     for k, (t, sf, cont) in enumerate(surface):
         prev, nxt = surface[k - 1][0] if k else None, surface[k + 1][0] if k + 1 < len(surface) else None
-        if cont or (lang == "en" and clitic(t) and prev is not None and prev.end == t.begin):
+        attached.append(cont or (lang == "en" and clitic(t) and prev is not None and prev.end == t.begin))
+        if attached[-1]:
             hard.append(False)
         elif (lang == "en" and nxt is not None and nxt.begin == t.end and clitic(nxt)
               and (sf + nxt.text).lower().replace("’", "'") in easy):
             hard.append(False)
         else:
             hard.append(sf.lower() not in easy)
+    # Dale-Chall only (English, since 0.8.0): a regular inflection of a listed word is familiar (_en_dc_base_forms); Fog and Spache
+    # keep the plain lookup, their own counting rules differ
+    hard_dc = [h and not (lang == "en" and _en_dc_base_forms(sf.lower()) & easy) for h, (_, sf, _) in zip(hard, surface)]
     n_words, n_sent = len(words), len(sentences)
     pct = lambda n: 100 * n / n_words
     asl, asw = n_words / n_sent, sum(syllables) / n_words
     ms, es = pct(sum(n >= 3 for n in syllables)), pct(sum(n == 1 for n in syllables))
-    iw, pdw = pct(sum(n > 6 for n in letters)), pct(sum(hard))
-    # Linsear Write: the first 100 words and the sentences they reach
-    lw_sent, before = 0, 0
-    for s in sentences:
-        lw_sent += 1 if s and before < 100 else 0
-        before += len(s)
-    lw = sum(3 if n >= 3 else 1 for n in syllables[:100]) / lw_sent
+    iw, pdw = pct(sum(n > 6 for n in letters)), pct(sum(hard_dc))
+    # Linsear Write: the first 100 words and the sentences they reach. In surface words since 0.8.0 (from coh-metrix_resurrection
+    # 0.6.4-py), as textstat and the original count the words between spaces: an attached word adds its syllables to the word
+    # before it and scores no point of its own (before, "zum" scored two easy words, "zu" + "dem", and "don't" two, "do" + "n't")
+    sent_of = [i for i, s in enumerate(sentences) for _ in s]
+    lw_syll, lw_sent_of = [], []
+    for n, a, i in zip(syllables, attached, sent_of):
+        if a and lw_syll:
+            lw_syll[-1] += n
+        else:
+            lw_syll.append(n)
+            lw_sent_of.append(i)
+    lw = sum(3 if n >= 3 else 1 for n in lw_syll[:100]) / len(set(lw_sent_of[:100]))
     base, sl_weight, sy_weight = _FRE_CONSTANTS[lang]
     return {
         "FRE": base - sl_weight * asl - sy_weight * asw,
         "FKGL": 0.39 * asl + 11.8 * asw - 15.59,
         "FOG": 0.4 * (asl + pct(sum(h and n >= 3 for h, n in zip(hard, syllables)))),
         "SMOG": 1.043 * math.sqrt(30 * sum(n >= 3 for n in syllables) / n_sent) + 3.1291,
-        "ARI": 4.71 * sum(alnum) / n_words + 0.5 * asl - 21.43,
+        "ARI": 4.71 * strokes / n_words + 0.5 * asl - 21.43,
         "CLI": 0.058 * pct(sum(letters)) - 0.296 * pct(n_sent) - 15.8,
         "LW": (lw - 2 if lw <= 20 else lw) / 2,
         "DCRS": 0.1579 * pdw + 0.0496 * asl + (3.6365 if pdw > 5 else 0),
@@ -4573,6 +4612,63 @@ def _count_phrase_matches(
 
     return count
 
+# Purpose clauses as intentional particles (SMINTEr's numerator; since 0.8.0, from coh-metrix_resurrection 0.6.2-py). Until 0.7.0
+# English counted only the phrases in order (not) to, so as (not) to, in order that, lest (recall .05-.08 on GUM's purpose units),
+# German every "um" tagged KOUI and "auf dass". Now one rule on the UD parse: an adverbial clause (advcl) is a purpose clause if
+# its head has a "to" mark and VerbForm=Inf (English) or an "um" mark (German, um ... zu), or, finite, the mark "so that", "in
+# order that" or "lest" (English; "that" and "order" as fixed) or "damit" or "auf dass" (German); not when its governor is a
+# degree word or has one as advmod or mark (too / enough, zu / genug: "too heavy to lift", "gut genug, um mitzumachen"). Counted
+# once per clause, at its mark. Gold: English GUM test (Stanza) precision .72 / recall .70, German PCC .97 / .82, the 30-excerpt
+# hand count .73 / .85 and .92 / .85.
+_PURPOSE_DEGREE = {"en": {"too", "enough"}, "de": {"zu", "genug"}}
+
+
+def _purpose_markers(sentence: Sentence, lang: Optional[str]) -> set:
+    """token positions of the purpose clauses' marks in one sentence (see above)"""
+    toks = sentence.tokens
+    lang = "en" if lang == "en" else "de"
+    kids = defaultdict(list)
+    for i, t in enumerate(toks):
+        if t.head_index is not None and t.head_index != i:
+            kids[t.head_index].append(i)
+    dep = lambda t: (t.dep_type or "").strip().lower().split(":")[0]
+    low = lambda k: (toks[k].text or "").lower()
+    lemma = lambda k: (toks[k].lemma or toks[k].text or "").lower()
+    out = set()
+    for h, t in enumerate(toks):
+        if dep(t) != "advcl":
+            continue
+        marks = [k for k in kids[h] if dep(toks[k]) == "mark"]
+        mtxt = {low(k): k for k in marks}
+        g = t.head_index
+        if g is not None and 0 <= g < len(toks) and g != h and (
+                lemma(g) in _PURPOSE_DEGREE[lang] - {"zu", "too"}
+                or any(lemma(k) in _PURPOSE_DEGREE[lang] and dep(toks[k]) in ("advmod", "mark") for k in kids[g] if k != h)):
+            continue
+        hit = None
+        if lang == "en":
+            if "to" in mtxt and t.morph_verbform == "Inf":
+                hit = min(marks)
+            else:
+                fixed = lambda k: {low(j) for j in kids[k] if dep(toks[j]) == "fixed"}
+                for k in marks:
+                    w = low(k)
+                    if (w == "so" and "that" in fixed(k)) or (w == "in" and {"order", "that"} <= fixed(k)) or w == "lest":
+                        hit = k
+        else:
+            if "um" in mtxt:
+                hit = mtxt["um"]
+            elif "damit" in mtxt:
+                hit = mtxt["damit"]
+            else:
+                k = mtxt.get("dass", mtxt.get("daß"))
+                if k is not None and k > 0 and low(k - 1) == "auf":
+                    hit = k - 1
+        if hit is not None:
+            out.add(hit)
+    return out
+
+
 def count_verbs(
     poses,
     words,
@@ -4603,16 +4699,19 @@ def _count_verbs_uncached(
     # Causal particles (SMCAUSvp, SMCAUSr) are DiMLex connectives since 2026-10-27: _dimlex_causal_particles.
     # German "um ... zu" by its tag: "um" as KOUI; the phrase "um zu" only matched when nothing stood
     # between ("um zu helfen", not "um ihr zu helfen"), so SMINTEr was 0 in 293 of 300 German texts.
+    # Since 0.8.0 (coh-metrix_resurrection 0.6.2-py): intentional particles are purpose clauses read on the parse
+    # (_purpose_markers), the same rule for both languages; the word lists above (phrases, "um" as KOUI) count only where no
+    # parse is given.
     language = causal_practical_set.get("language")
     particle_tags = causal_practical_set.get("intentional_particle_tags", set())
     for i, sent in enumerate(poses):
-        counters["intentional_particles"] += _count_phrase_matches(
-            words[i],
-            causal_practical_set["intentional_particles"]
-        )
-        if particle_tags and sentences is not None and i < len(sentences):
-            counters["intentional_particles"] += sum(
-                1 for t in sentences[i].tokens if ((t.text or "").lower(), t.pos_value) in particle_tags)
+        if sentences is not None and i < len(sentences):
+            counters["intentional_particles"] += len(_purpose_markers(sentences[i], language))
+        else:
+            counters["intentional_particles"] += _count_phrase_matches(
+                words[i],
+                causal_practical_set["intentional_particles"]
+            )
 
         for j, pos in enumerate(sent):
             if pos != "VERB":

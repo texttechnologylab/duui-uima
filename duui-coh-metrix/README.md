@@ -269,6 +269,27 @@ defines them. Constants, thresholds and easy-word lists are those of textstat
 Spache count "difficult words" with textstat's per-language easy-word list, so
 their labels carry `TEXTSTATlist` (`RDFOG_ext_TEXTSTATlist`).
 
+Since 0.8.0, three counts follow the authors of the formulas (taken from
+coh-metrix_resurrection 0.6.3-py and 0.6.4-py; the changed records have index
+version 1.1):
+
+- `RDARI_ext` counts every character except white space as a stroke,
+  punctuation marks included, as E. A. Smith and R. J. Senter define it
+  ([*Automated Readability Index*](https://archive.org/details/DTIC_AD0667273),
+  AMRL-TR-66-220, Aerospace Medical Research Laboratories, 1967, p. 7) and as
+  textstat counts. Before, it counted letters and digits only.
+- `RDLW_ext` counts the words as written, as textstat does. A further word of a
+  split contraction or an English clitic ("dem" in "zum", "n't" in "don't") adds
+  its syllables to the word before it. It gets no point and no place of its own
+  in the 100-word sample. Before, it counted as an easy word.
+- English `RDDCRS_ext` counts a regular plural, past tense or -ing form of a
+  listed word ("houses", "walked", "running") as familiar, as Edgar Dale and
+  Jeanne S. Chall do ("A Formula for Predicting Readability", Educational
+  Research Bulletin 27, 11–20, 1948). textstat looks a word up as written. Fog
+  and Spache keep the plain lookup, and German is unchanged.
+
+None of the three is an input of a Text Easability model.
+
 The variant `_TEXTSTAT` (e.g. `RDFRE_TEXTSTAT`) is computed by the textstat
 library itself, the fork
 [felixvoll/textstat](https://github.com/felixvoll/textstat/tree/cohmetrix-de),
@@ -296,10 +317,11 @@ corpus, so the models here are fitted again on other reference corpora:
 | Records | Model | Reference corpus |
 |---|---|---|
 | `PC*_REFIT_REFa` (English), `PC*_REFIT_REFv1` (German), main records | `text_easability_en_refa-en-rr-gn-cr5.json`, `text_easability_de_refv1-ud-rr-cr5.json` (Maxim Konca, fitted on the values of this component, 2026-11-05) | 9 registers × 1,000 passages of 250–350 words each (news report, personal narrative, encyclopedia, informational description, research and expert, how-to, opinion/review/advice, persuasion/commercial, fiction). English: FineWeb sample-10BT, wiki40b, Wikinews, Intereconomics, fiction 1900–1918 from PG-19; German: FineWeb-2 and other web sources, fiction 1900–1930 from de-Corp. PCA on standardized inputs with Varimax rotation; the English components are named by their congruence with the German model |
-| `PC*_REFIT_CLEAR` (English), `PC*_REFIT_CLEARtr` (German), variants | `text_easability_en_clear.json`, `text_easability_de_cleartr.json` | the [CommonLit Ease of Readability (CLEAR) corpus](https://github.com/scrosseye/CLEAR-Corpus) (Crossley et al., 2022), 4,724 excerpts; German: CLEAR translated into German (Kolibri-1 Q4_K_M, 4,669 excerpts without truncated translations and paragraph mismatches) |
+| `PC*_REFIT_CLEAR` (English), `PC*_REFIT_CLEARtr` (German), variants; `None` in 0.8.0 until refitted (see below) | `text_easability_en_clear.json`, `text_easability_de_cleartr.json` | the [CommonLit Ease of Readability (CLEAR) corpus](https://github.com/scrosseye/CLEAR-Corpus) (Crossley et al., 2022), 4,724 excerpts; German: CLEAR translated into German (Kolibri-1 Q4_K_M, 4,669 excerpts without truncated translations and paragraph mismatches) |
 
-**Both are computed since 0.7.0.** Both are fitted on the values of this
-component (0.6.0; 0.7.0 computes the same index values): REFa/REFv1 as cr5
+**Both are computed since 0.7.0; the CLEAR models wait for a refit in 0.8.0.**
+Both are fitted on the values of this component (0.6.0; 0.7.0 computes the same
+index values, 0.8.0 the same inputs of REFa/REFv1): REFa/REFv1 as cr5
 (the English cr5 refitted on reference corpus A parsed with the full ELECTRA
 tokenizer, the German cr5 equal to cr4), CLEAR on 2026-11-04 (see below). In
 0.6.0 they were `None` with an error: the main models of 0.5.0-py had other
@@ -310,6 +332,18 @@ texts the two model families agree for most components (z score correlation
 Temporality: there the English cr5 names the components the other way round
 (its "Semantic overlap", PCVERB, is the CLEAR model's PCTEMP; its "Third-person
 narration", PCTEMP, is the CLEAR model's PCVERB with the opposite sign).
+
+0.8.0 counts SMINTEr's intentional particles as purpose clauses on the parse
+(see [Index definitions and deviations](#index-definitions-and-deviations)).
+SMINTEr is one of the 49 inputs of the CLEAR models, not of REFa/REFv1. With the
+weights fitted on the old values, the CLEAR components would shift by up to 2.2
+z units on 460 English texts (CLEAR and OneStopEnglish; German up to 0.4 on 296
+translated CLEAR texts). So in 0.8.0 the `PC*_REFIT_CLEAR` /
+`PC*_REFIT_CLEARtr` records are `None` with the reason ("not computed: the Text
+Easability model en_clear was fitted on inputs computed differently (SMINTEr);
+..."), until the models are refitted on 0.8.0's values
+(`CLEAR_INPUTS_CHANGED` in `duui.py`; empty the list of a language after its
+refit).
 
 How the components are computed: the inputs are standardized with the reference
 corpus' mean and SD, the z score is the weighted sum, the percentile the share
@@ -401,6 +435,7 @@ point open, or where this component deviates from them, the definition is ours:
 | SYNLE | English: the words before the lexical verb of the main clause (in a copula clause the copula); German: before the finite verb | English as in Graesser, McNamara and Kulikowich (2011, p. 226: 16 words before "enrolled", the auxiliary "were" among them); German is our analogy, so that verb-final word order does not change what the index measures |
 | LSAGN, LSAGNd | the first sentence enters the mean as 0 | without prior text the given part is 0, so G/(N+G) = 0 (the book, ch. 4). Each text contributes one 0, so the mean depends on the number of sentences (about 1/n); Maxim Konca measured rho .71 with the sentence count (.36 with the first sentence skipped), not verified by us |
 | SMTEMP | tense and aspect repetition between adjacent sentences. German, following the TMV annotator (Anita Ramm, Sharid Loáiciga, Annemarie Friedrich and Alexander Fraser, ["Annotating tense, mood and voice for English, French and German"](https://aclanthology.org/P17-4001/), ACL 2017 System Demonstrations, Table 3): "würde" + infinitive future; Konjunktiv II the tense of its form (present; as a perfect, past); Perfekt completed. English: would/should/could/might conditional | the book names only tense (past, present, future) and aspect (in progress, completed); German has no conditional tense in TMV |
+| SMINTEr | since 0.8.0 the intentional particles are purpose clauses on the parse: an adverbial clause (`advcl`) whose head has the mark "to" and VerbForm=Inf (English) or "um" (German, um … zu), or the finite mark "so that", "in order that", "lest" (English) or "damit", "auf dass" (German); not when its governor is a degree word or has one (too / enough, zu / genug: "too heavy to lift"); one per clause. Divided by the intentional verbs plus 1 | from coh-metrix_resurrection 0.6.2-py. Until 0.7.0 fixed phrases were counted (in order (not) to, so as (not) to, in order that, lest; German "um" tagged KOUI and "auf dass"), which find 5–8 % of the purpose clauses in English GUM. Maxim Konca's gold checks of the rule: English GUM test with Stanza precision .72 / recall .70, German Potsdam Commentary Corpus .97 / .82, 30 hand-counted excerpts .73 / .85 (English) and .92 / .85 (German) |
 | DRGERUND | English: every -ing verb form (Penn tag VBG); not emitted for German | the book, ch. 4: "in its -ing form"; German has no gerund |
 | WRDPOLc, WRDHYP* (German) | a lemma not in GermaNet is looked up in its old spelling, then as the head of a compound | our approximation (from Coh-Metrix 0.4.0-py) |
 | DESWLsy (German) | the vowel-nucleus rule (see "Syllable counts") | from Coh-Metrix 0.4.0-py; its evaluation is Maxim Konca's, not verified by us |
@@ -562,14 +597,14 @@ lists (`SEEDlist`), and SMTEMP drops `GN`.
 |---|---|---|---|---|---|
 | DES*, CRF*, LD*, SYN*, DR* except DRNEG, WRDNOUN … WRDPRP3p | V3 | same as public | same as public | original | original |
 | PC* (16): models `refa-en-rr-gn-cr5` / `refv1-ud-rr-cr5` (computed since 0.7.0) | `PCNARz` | `PCNARz_REFIT_REFa` | `PCNARz_REFIT_REFv1` | refit | refit |
-| … variant: models fitted on CLEAR / translated CLEAR (computed since 0.7.0) | | `PCNARz_REFIT_CLEAR` | `PCNARz_REFIT_CLEARtr` | refit | refit |
+| … variant: models fitted on CLEAR / translated CLEAR (computed since 0.7.0; `None` in 0.8.0 until refitted) | | `PCNARz_REFIT_CLEAR` | `PCNARz_REFIT_CLEARtr` | refit | refit |
 | LSA* (8), SMCAUSlsa | `LSASS1` | `LSASS1_EMB_SPACYlg` | `LSASS1_EMB_SPACYlg` | emb | emb |
 | CNC* (9) | `CNCAll` | `CNCAll_DIMLEXeng_GUM` | `CNCAll_DIMLEX` | counterpart | counterpart |
 | … fallback (without DiMLex / DiMLex-Eng) | | `CNCAll_LLMlist` | `CNCAll_LLMlist` | llmlist | llmlist |
 | SMCAUSv, SMINTEp | `SMCAUSv` | `SMCAUSv_WN` | `SMCAUSv_GN` / `SMCAUSv_SEEDlist` | original | counterpart |
 | SMCAUSvp, SMCAUSr | `SMCAUSvp` | `SMCAUSvp_WN_DIMLEXeng_GUM` | `SMCAUSvp_GN_DIMLEX` / `SMCAUSvp_SEEDlist_DIMLEX` | counterpart | counterpart |
 | … fallback (without DiMLex / DiMLex-Eng) | | `SMCAUSvp_WN_LLMlist` | `SMCAUSvp_GN_LLMlist` / `SMCAUSvp_SEEDlist_LLMlist` | llmlist | counterpart, llmlist |
-| SMINTEr | `SMINTEr` | `SMINTEr_WN_LLMlist` | `SMINTEr_GN_LLMlist` / `SMINTEr_SEEDlist_LLMlist` | original | counterpart |
+| SMINTEr (purpose clauses on the parse since 0.8.0; until 0.7.0 `_LLMlist`) | `SMINTEr` | `SMINTEr_WN` | `SMINTEr_GN` / `SMINTEr_SEEDlist` | original | counterpart |
 | SMCAUSwn, WRDPOLc, WRDHYPn/v/nv | `WRDPOLc` | `WRDPOLc_WN` | `WRDPOLc_GN` | original | counterpart |
 | SMTEMP | `SMTEMP` | `SMTEMP_LLMlist` | `SMTEMP_LLMlist_GN` / `SMTEMP_LLMlist` | llmlist | llmlist |
 | DRNEG | `DRNEG` | `DRNEG_LLMlist` | `DRNEG_LLMlist` | llmlist | llmlist |
