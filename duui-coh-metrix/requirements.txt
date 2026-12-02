@@ -1,5 +1,5 @@
-# Coh-Metrix 0.4.0-py: the versions the core was verified with (coh-metrix_resurrection, ~/.coh-metrix, 2026-11-02), Python 3.14
-# resolved with uv pip compile from the core's and the service's direct dependencies; installed with --no-deps
+# The computation is the library ttlab-coh-metrix (PyPI), with the versions it was verified with (its exact pins), Python 3.14;
+# the rest is the service's. Installed with --no-deps, so every dependency is listed.
 annotated-doc==0.0.5
 annotated-types==0.8.0
 anyio==4.15.1
@@ -10,11 +10,12 @@ contourpy==1.4.0
 cycler==0.12.1
 defusedxml==0.7.1
 deprecation==2.1.0
-# best effort without UD: ClearNLP -> UD (ud_mapping.py); pure Python, needs six
+# best effort without UD: ClearNLP -> UD (ttlab_coh_metrix.ud_mapping); pure Python, needs six
 depedit==4.0.0.0
 dkpro-cassis==0.12.0
 duui-logging @ git+https://github.com/texttechnologylab/DUUIlogger.git@0e0a9974097f9dd8009857f38b7fb5f647a7bfb2
 fastapi==0.162.0
+et-xmlfile==2.0.0
 fastenum==1.1.2
 fonttools==4.67.0
 germanetpy==0.2.5
@@ -33,6 +34,7 @@ more-itertools==10.8.0
 narwhals==2.27.1
 nltk==3.10.4
 numpy==2.5.4
+openpyxl==3.1.5
 opentelemetry-api==1.45.1
 packaging==26.3
 pandas==3.1.0
@@ -57,10 +59,11 @@ six==1.17.0
 sortedcontainers==2.4.0
 starlette==1.10.0
 textblob==0.20.1
-textstat @ git+https://github.com/felixvoll/textstat.git@a0bf37936a148e3197582167f0e47fa64704c586
+textstat-ttlab==0.7.12.post2
 threadpoolctl==3.7.0
 toposort==1.10
 tqdm==4.70.1
+ttlab-coh-metrix==0.8.1
 typing-extensions==4.16.0
 typing-inspection==0.4.4
 tzdata==2026.5

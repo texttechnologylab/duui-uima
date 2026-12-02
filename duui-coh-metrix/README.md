@@ -66,13 +66,13 @@ Coh-Metrix) still runs, as best effort (see below).
 The syntactic rules read Universal Dependencies version 2 (e.g. from
 `duui-stanza`). Input with spaCy's labels is mapped to UD in the component, as
 far as that is possible without a UD parser; the input in the CAS is not
-changed. The scheme is detected from the labels (`ud_mapping.py`):
+changed. The scheme is detected from the labels (`ud_mapping.py` of the library):
 
 | Input | Mapping | Group |
 |---|---|---|
 | UD v2 | none | none |
 | German TIGER (spaCy `de_core_news_*`) | renaming table by label and part of speech; the TIGER tree is kept (the finite auxiliary, the preposition and the copula stay heads) | `TIGERmap` |
-| English ClearNLP (spaCy `en_core_web_*`) | [DepEdit](https://github.com/amir-zeldes/depedit) with its Stanford Dependencies to UD rules (`stan2uni.ini`; Siyao Peng and Amir Zeldes, ["All Roads Lead to UD: Converting Stanford and Penn Parses to English Universal Dependencies with Multilayer Annotations"](https://aclanthology.org/W18-4918/), LAW-MWE-CxG 2018), after our rules for the ClearNLP labels Stanford Dependencies does not have (`clearnlp_additions.ini`: the copula as head of `attr` / `acomp`, `relcl`, `dative`, `agent`, `oprd`); relabels and restructures the tree | `CLEARNLPmap` |
+| English ClearNLP (spaCy `en_core_web_*`) | [DepEdit](https://github.com/amir-zeldes/depedit) with its Stanford Dependencies to UD rules (`stan2uni.ini`, in the `external` volume; Siyao Peng and Amir Zeldes, ["All Roads Lead to UD: Converting Stanford and Penn Parses to English Universal Dependencies with Multilayer Annotations"](https://aclanthology.org/W18-4918/), LAW-MWE-CxG 2018), after our rules for the ClearNLP labels Stanford Dependencies does not have (`clearnlp_additions.ini`: the copula as head of `attr` / `acomp`, `relcl`, `dative`, `agent`, `oprd`); relabels and restructures the tree | `CLEARNLPmap` |
 | UD v1, other schemes | refused (HTTP 422) | |
 
 The records that read the dependency relations get the group after the public
@@ -80,7 +80,7 @@ label, e.g. `SYNNP_TIGERmap`, `SMCAUSr_CLEARNLPmap_WN_DIMLEXeng_GUM`: the
 connectives (`CNC*` with DiMLex), `DRAP`, `DRGERUND`, `DRINF`, `DRNEG`, `DRNP`,
 `DRPP`, `DRPVAL`, `DRVP`, `SMCAUSv`, `SMCAUSvp`, `SMCAUSr`, `SMINTEp`,
 `SMINTEr`, `SMTEMP`, `SYNLE`, `SYNNP`, `SYNSTRUTa`, `SYNSTRUTt` and `RDL2`
-(`DEPENDENCY_KEYS` in `duui.py`). The Text Easability components (`PC*`) are
+(`DEPENDENCY_KEYS` in the library's `records.py`). The Text Easability components (`PC*`) are
 `None` with an error: their models are fitted on UD input.
 
 **Known limits.** English (restructured) comes close to UD input; e.g. SYNNP
@@ -95,78 +95,97 @@ alone. Use the default pipeline (Stanza) for German.
 
 ## Resources
 
-The resources come in four kinds, depending on whether they may be
-redistributed (`src/main/resources/LICENSES.md`):
+The indices are computed by the library
+[ttlab-coh-metrix](https://pypi.org/project/ttlab-coh-metrix/) (version
+pinned in `requirements.txt`). Its README describes every resource, what it is
+used for and its source. The image contains only the library with the
+resources it ships, plus the component's own files (type system, Lua script):
 
-| Kind | Resources | In Git | In the image | What you do |
-|---|---|---|---|---|
-| Our own, or redistributable | Wikipedia frequency samples, German MRC translation, GUM weights, Text Easability models, DepEdit rules | yes | yes | nothing |
-| Redistributable, downloaded when the image is built | English MRC database, NLTK data (WordNet, Open Multilingual Wordnet, CMU Pronouncing Dictionary) | no | yes | nothing |
-| Not redistributable, but downloadable | SUBTLEX-US, SUBTLEX-DE, DiMLex, DiMLex-Eng, Kuperman, Brysbaert, Birchenough, Köper & Schulte im Walde | no, never | no, never | download with `download_resources.py`, mount the directory |
-| Licensed to you only | GermaNet | no, never | no, never | obtain it yourself, mount it |
+| Kind | Resources | In the image | What you do |
+|---|---|---|---|
+| Shipped with the library | Wikipedia frequency samples, German MRC translation, GUM weights, Text Easability models, our DepEdit rules for ClearNLP | yes | nothing |
+| Downloadable | English MRC database, NLTK data (WordNet, Open Multilingual Wordnet, CMU Pronouncing Dictionary), DepEdit's `stan2uni.ini`, SUBTLEX-US, SUBTLEX-DE, DiMLex, DiMLex-Eng, Kuperman, Brysbaert, Birchenough, Köper & Schulte im Walde | no, never | `ttlab-coh-metrix download`, mount the folder as `external` |
+| Supplied by the user | GermaNet | no, never | obtain it yourself, mount it as `germanet` |
 
-Two mounts (see [Start the Docker container](#start-the-docker-container)):
+Two volumes (see [Start the Docker container](#start-the-docker-container)):
 
-| Mount point in the container | Content | Environment variables |
+| Mount point in the container | Content | Environment variable |
 |---|---|---|
-| `/usr/src/app/src/main/resources/external` | the files of [Resources supplied by the user](#resources-supplied-by-the-user), flat, with the names given there | `DUUI_COH_METRIX_<RESOURCE>_PATH`, one per file |
+| `/usr/src/app/src/main/resources/external` | the folder written by `ttlab-coh-metrix download` | `DUUI_COH_METRIX_DATA_DIR` |
 | `/usr/src/app/src/main/resources/germanet` | the GermaNet XML directory (e.g. `GN_V180_XML` of GermaNet 18.0) | `DUUI_COH_METRIX_GERMANET_PATH` |
-
-Without a mount the component runs. A record with a **fallback** then uses it
-instead of the missing resource, under its own internal label (label rule 7):
-the connectives and causal particles use LLM-generated lists (`CNCAll_LLMlist`
-instead of `CNCAll_DIMLEX`), the frequencies the Wikipedia samples
-(`WRDFRQc_WIKI` instead of `WRDFRQc_SUBTLEX`), the norms the MRC database
-(`WRDAOAc_MRC` instead of `WRDAOAc_KUPERMAN`), and the German causal and
-intentional verbs seed lists (see [GermaNet](#germanet)). A fallback is computed
-only then, unless all records are requested (`all_records=true`, see
-[Selecting indices](#selecting-indices)). The other records that need a missing
-resource are `None` with the error `resource not available: ...`.
-
-### In the image
-
-| Resource | Used for | Source and licence (`src/main/resources/LICENSES.md`) |
-|---|---|---|
-| MRC Psycholinguistic Database (`mrc_psycholinguistic_database.csv`, downloaded at build time) | English WRDFAMc, WRDIMGc, WRDMEAc; fallback `_MRC` of WRDAOAc, WRDCNCc | see below |
-| MRC translated into German (`mrc_psycholinguistic_database_de.csv`) | German WRDFAMc, WRDMEAc; fallback `_MRCtr` of WRDAOAc, WRDCNCc, WRDIMGc | see below |
-| Wikipedia frequency samples (`word_frequencies_{de,en}_*wiki-20220301-sample10000.csv`) | fallback `_WIKI` of WRDFRQ*, RDL2 (without SUBTLEX) | see "Word frequencies" |
-| GUM weights (`gum_weights_en.csv`) | English connectives (`DIMLEXeng_GUM`) | counted on the GUM annotations: Amir Zeldes, ["The GUM corpus: creating multilayer resources in the classroom"](https://doi.org/10.1007/s10579-016-9343-x), Language Resources and Evaluation 51(3), 581–612, 2017; annotations CC BY 4.0 (GUM's `LICENSE.md`); the table holds counts, no text |
-| Text Easability models (`easability/*.json`) | PC* | see "Text Easability models" |
-| Princeton WordNet 3.0, Open Multilingual Wordnet 1.4, CMU Pronouncing Dictionary (NLTK data, downloaded at build time) | English WRDPOLc, WRDHYP*, SMCAUSv, SMINTEp, SMCAUSwn, SMCAUSvp, SMCAUSr; English syllables | NLTK data |
-| DepEdit rules (`depedit/`) | best effort, English | see "Best effort without UD" |
 
 ### Resources supplied by the user
 
-These files are not in the image (non-commercial licences, or no licence for
-redistribution found) and must never be added to Git or the image.
-`download_resources.py` downloads them into one directory, with the names the
-image expects, checks each file against the SHA-256 it had when the script was
-written, and writes `sources.json` (source, publication, licence, checksums):
+The downloader comes with the library; it writes every file with the name the
+component expects and checks each file against its SHA-256 (library README,
+"Resources"). Use a folder outside the repository:
 
 ```
-pip install openpyxl
-python download_resources.py /path/to/external
+pip install ttlab-coh-metrix==0.8.1
+ttlab-coh-metrix download /path/to/external
 ```
 
-Use a directory outside the repository and mount it at
-`/usr/src/app/src/main/resources/external`; each file
-has its own environment variable (Dockerfile) if another name or place is
-needed. `--clear` also downloads the CLEAR corpus, only needed to refit the
-CLEAR Text Easability models (development). Without a file, its records use
-their fallback (see above) or are `None` with the error `resource not
-available: ...`; the Text Easability components that need it as input are
-`None` (the models take only inputs from the resources they were fitted on).
+or with the image itself:
 
-| File (environment variable `DUUI_COH_METRIX_..._PATH`) | Resource | Used for |
-|---|---|---|
-| `SUBTLEXde_SUBTLWF.csv` (`SUBTLEX_DE`) | SUBTLEX-DE word frequencies per million; tab-separated, word and frequency per line, no header. Marc Brysbaert, Matthias Buchmeier, Markus Conrad, Arthur M. Jacobs, Jens Bölte and Andrea Böhl, ["The Word Frequency Effect: A Review of Recent Developments and Implications for the Choice of Frequency Estimates in German"](https://doi.org/10.1027/1618-3169/a000123), Experimental Psychology 58(5), 412–424, 2011. The file is the authors' release `SUBTLEX-DE_txt_cleaned_with_Google00.zip` of crr.ugent.be/SUBTLEX-DE/ (offline; [Internet Archive snapshot](https://web.archive.org/web/2019/http://crr.ugent.be/subtlex-de/)): all 190,500 word forms, column `SUBTLEX`, converted to the format above. Not CTAP's table (`SUBTLEXde_SUBTLWF.csv` of [ctapweb/ctap-multilingual](https://github.com/ctapweb/ctap-multilingual)), a subset of 65,499 of these forms by an undocumented rule: with it, rare words are not found and drop out of the means, so the German frequency indices and RDL2 come out higher. Licence not stated on the download page; the article: "free for educational purposes" | German WRDFRQc, WRDFRQa, WRDFRQmc, RDL2 |
-| `SUBTLEXus74286wordstextversion.txt` (`SUBTLEX_US`) | SUBTLEX-US, column `SUBTLWF` of the text version. Marc Brysbaert and Boris New, ["Moving beyond Kučera and Francis: A critical evaluation of current word frequency norms and the introduction of a new and improved word frequency measure for American English"](https://doi.org/10.3758/BRM.41.4.977), Behavior Research Methods 41(4), 977–990, 2009; [download](https://www.ugent.be/pp/experimentele-psychologie/en/research/documents/subtlexus/overview.htm) ("Zipped Text version with all 74,286 words"; no licence stated) | English WRDFRQc, WRDFRQa, WRDFRQmc, RDL2 |
-| `DimLex.xml` (`DIMLEX`) | DiMLex, lexicon of German discourse connectives. Manfred Stede and Carla Umbach, ["DiMLex: A Lexicon of Discourse Markers for Text Generation and Understanding"](https://aclanthology.org/P98-2202/), COLING-ACL 1998; Tatjana Scheffler and Manfred Stede, ["Adding Semantic Relations to a Large-Coverage Connective Lexicon of German"](https://aclanthology.org/L16-1160/), LREC 2016; [github.com/discourse-lab/dimlex](https://github.com/discourse-lab/dimlex), CC BY-NC-SA 4.0 | German CNC*, SMCAUSvp, SMCAUSr |
-| `en_dimlex.xml` (`DIMLEX_EN`) | DiMLex-Eng. Debopam Das, Tatjana Scheffler, Peter Bourgonje and Manfred Stede, ["Constructing a Lexicon of English Discourse Connectives"](https://aclanthology.org/W18-5042/), SIGDIAL 2018; [github.com/discourse-lab/en_dimlex](https://github.com/discourse-lab/en_dimlex), CC BY-NC-SA 4.0 (README) | English CNC*, SMCAUSvp, SMCAUSr |
-| `kuperman_aoa.csv` (`KUPERMAN`) | Age-of-acquisition ratings, columns `Word`, `Rating.Mean` (years). Victor Kuperman, Hans Stadthagen-Gonzalez and Marc Brysbaert, ["Age-of-acquisition ratings for 30,000 English words"](https://doi.org/10.3758/s13428-012-0210-4), Behavior Research Methods 44(4), 978–990, 2012 (download page and licence not verified, 2026-11-04) | English WRDAOAc |
-| `brysbaert_concreteness.csv` (`BRYSBAERT`) | Concreteness ratings, columns `Word`, `Conc.M` (1–5; rows with `Bigram` other than 0 are skipped). Marc Brysbaert, Amy Beth Warriner and Victor Kuperman, ["Concreteness ratings for 40 thousand generally known English word lemmas"](https://doi.org/10.3758/s13428-013-0403-5), Behavior Research Methods 46(3), 904–911, 2014; the article's supplementary file 1 (Excel, saved as CSV); licence not verified | English WRDCNCc |
-| `13428_2016_718_MOESM1_ESM.csv` (`BIRCHENOUGH`) | Rated age-of-acquisition norms, columns `Word`, `AoAestimate` (years; Latin-1). Julia M. H. Birchenough, Robert Davies and Vincent Connelly, ["Rated age-of-acquisition norms for over 3,200 German words"](https://doi.org/10.3758/s13428-016-0718-0), Behavior Research Methods 49(2), 484–501, 2017; the article's supplementary file 1; licence not verified | German WRDAOAc |
-| `affective_norms.txt.gz` (`KOEPER`) | Automatically extended norms, columns abstractness/concreteness and imageability (0–10). Maximilian Köper and Sabine Schulte im Walde, ["Automatically Generated Affective Norms of Abstractness, Arousal, Imageability and Valence for 350 000 German Lemmas"](https://aclanthology.org/L16-1413/), LREC 2016; [download](https://www.ims.uni-stuttgart.de/en/research/resources/experiment-data/affective-norms/), CC BY-NC-SA 4.0 | German WRDCNCc, WRDIMGc |
+```
+docker run --rm --user "$(id -u):$(id -g)" --entrypoint ttlab-coh-metrix \
+  -v /path/to/external:/usr/src/app/src/main/resources/external \
+  docker.texttechnologylab.org/duui-coh-metrix:0.8.1 \
+  download /usr/src/app/src/main/resources/external
+```
+
+**Run the container as the owner of the folder.** NLTK reads its data (WordNet,
+CMU Pronouncing Dictionary) only from a folder that, like every folder above
+it, belongs to the user of the process or to root and is not writable by group
+or others. The container runs as root, a folder downloaded on the host belongs
+to you, so start the container with your user:
+
+```
+docker run --rm -p 1000:9714 --user "$(id -u):$(id -g)" \
+  -v /path/to/external:/usr/src/app/src/main/resources/external \
+  docker.texttechnologylab.org/duui-coh-metrix:0.8.1
+```
+
+Without it the component runs, but the English WordNet indices are `None`, and
+the CMU Pronouncing Dictionary is downloaded by textstat at the first request
+(offline the English syllable counts fail). The log says so at startup, and
+`/v1/documentation` names the folder and the user (`meta.nltk_data_problem`).
+DUUI's Docker driver cannot set the user yet: use the remote driver with a
+container started this way.
+
+A single file can be placed elsewhere with its own variable
+`DUUI_COH_METRIX_<FIELD>` (the fields of the library's `Settings`, e.g.
+`DUUI_COH_METRIX_SUBTLEX_DE_PATH`). The files of an `external` folder of
+0.8.0 keep their names; since 0.8.1 it also holds the NLTK data, the English
+MRC database and `stan2uni.ini`, which were in the image before: run the
+download again on the old folder (existing files are checked and kept).
+
+Without the `external` volume the component runs. A record with a
+**fallback** then uses it instead of the missing resource, under its own
+internal label (label rule 7): the connectives and causal particles use
+LLM-generated lists (`CNCAll_LLMlist` instead of `CNCAll_DIMLEX`), the
+frequencies the Wikipedia samples (`WRDFRQc_WIKI` instead of
+`WRDFRQc_SUBTLEX`), the norms the MRC database (`WRDAOAc_MRC` instead of
+`WRDAOAc_KUPERMAN`; German: the shipped translation, `_MRCtr`). A fallback is
+computed only then, unless all records are requested (`all_records=true`, see
+[Selecting indices](#selecting-indices)). The other records that need a missing
+resource are `None` with an error. For English this is more than in 0.8.0,
+whose image contained the NLTK data, the English MRC database and
+`stan2uni.ini`:
+
+- English syllables (CMU Pronouncing Dictionary): DESWLsy, DESWLsyd and every
+  readability formula except RDL2 (with their textstat variants) are `None`,
+  and so are the Text Easability components (`PC*`), which take DESWLsy as
+  input;
+- WordNet: WRDPOLc, WRDHYP*, SMCAUSv, SMINTEp, SMCAUSwn, SMCAUSvp, SMCAUSr;
+- English MRC: WRDFAMc, WRDIMGc, WRDMEAc, and the fallback `_MRC` of WRDAOAc
+  and WRDCNCc;
+- English input with spaCy's ClearNLP labels (see
+  [Best effort without UD](#best-effort-without-ud)): every index, since the
+  mapping to UD needs `stan2uni.ini`.
+
+German input needs no file of the `external` volume for these; its results
+without the volume are those of 0.8.0 without it.
 
 ### GermaNet
 
@@ -198,7 +217,7 @@ GermaNet mount.
 ### MRC psycholinguistic ratings
 
 The English resource
-`mrc_psycholinguistic_database.csv` is downloaded during the Docker build from
+`mrc_psycholinguistic_database.csv` (in the `external` volume) comes from
 the public
 [MRC Psycholinguistic Database dataset](https://huggingface.co/datasets/StephanAkkerman/MRC-psycholinguistic-database).
 The implementation reads the ratings for age of acquisition, familiarity,
@@ -254,7 +273,9 @@ logarithm deviates from the book, which describes WRDFRQc as the raw mean (see
   for 98.1 % of the tokens of his reference texts (Pyphen 93.6 %); this is his
   measurement, not verified by us.
 - English: the CMU Pronouncing Dictionary, else a spelling rule; a clitic
-  ("n't", "'s") counts what it adds to its host.
+  ("n't", "'s") counts what it adds to its host. Without the NLTK data of the
+  `external` volume the English syllable counts are `None` (see
+  [Resources supplied by the user](#resources-supplied-by-the-user)).
 - The second word of a split German contraction counts 0 syllables and 0
   letters ("im" = "in" + "dem" counts as "im").
 
@@ -373,11 +394,12 @@ scripts use the dependencies in `requirements-dev.txt` (Python 3.12):
 
 ```bash
 CLEAR=/storage/projects/CORE/projects2/coh_metrix/clear_corpus
+LIB=/path/to/ttlab-coh-metrix   # the models are shipped with the library: a refit needs a library release
 URLS="-Dwtpsplit.url=... -Dsomajo.url=... -Dstanza.url=... -Dspacy.url=... -Dremove.url=... -Dcohmetrix.url=..."
 mvn test -Dtest='ClearCorpusCohMetrixTest#runPipeline' $URLS
 python easability/extract_indices.py $CLEAR/xmi_en_0.6.0 $CLEAR/indices_en_0.6.0.csv
 python easability/pca.py $CLEAR/indices_en_0.6.0.csv easability/results/clear_en_pca \
-    --model src/main/resources/easability/text_easability_en_clear.json --language en \
+    --model $LIB/src/ttlab_coh_metrix/resources/easability/text_easability_en_clear.json --language en \
     --corpus "CLEAR corpus (Crossley et al. 2022), CLEAR_corpus_final.csv, 4724 excerpts; duui-coh-metrix 0.6.0, default pipeline" \
     --label-suffix _REFIT_CLEAR
 ```
@@ -396,7 +418,7 @@ python easability/extract_indices.py $CLEAR/xmi_de_kolibri-1-q4km_0.6.0 \
     $CLEAR/indices_de_kolibri-1-q4km_0.6.0.csv
 python easability/pca.py $CLEAR/indices_de_kolibri-1-q4km_0.6.0.csv \
     easability/results/clear_de_kolibri-1-q4km_pca \
-    --model src/main/resources/easability/text_easability_de_cleartr.json --language de \
+    --model $LIB/src/ttlab_coh_metrix/resources/easability/text_easability_de_cleartr.json --language de \
     --corpus "CLEAR corpus (Crossley et al. 2022), CLEAR_corpus_final.csv, translated into German with Kolibri-1 Q4_K_M (translation_kolibri-1-q4km), excerpts without truncated translations and paragraph mismatches; duui-coh-metrix 0.6.0, default pipeline" \
     --label-suffix _REFIT_CLEARtr
 python easability/compare_models.py easability/results/clear_en_pca \
@@ -695,20 +717,21 @@ For using duui-coh-metrix as a DUUI image it is necessary to use the
 ### Start the Docker container
 
 ```
-docker run --rm -p 1000:9714 docker.texttechnologylab.org/v2/duui-coh-metrix:latest
+docker run --rm -p 1000:9714 docker.texttechnologylab.org/duui-coh-metrix:latest
 ```
 
 Find all available image tags at
 <https://docker.texttechnologylab.org/v2/duui-coh-metrix/tags/list>.
 
 With GermaNet and the resources supplied by the user (see
-[Resources supplied by the user](#resources-supplied-by-the-user)):
+[Resources supplied by the user](#resources-supplied-by-the-user); `--user`:
+the owner of the `external` folder):
 
 ```
-docker run --rm -p 1000:9714 \
+docker run --rm -p 1000:9714 --user "$(id -u):$(id -g)" \
   -v /path/to/germanet:/usr/src/app/src/main/resources/germanet \
   -v /path/to/external:/usr/src/app/src/main/resources/external \
-  docker.texttechnologylab.org/v2/duui-coh-metrix:latest
+  docker.texttechnologylab.org/duui-coh-metrix:latest
 ```
 
 ### Run within DUUI
@@ -721,7 +744,7 @@ DUUIComposer composer = new DUUIComposer()
     .withDebugSource(true);
 
 composer.add(
-    new DUUIDockerDriver.Component("docker.texttechnologylab.org/v2/duui-coh-metrix:latest")
+    new DUUIDockerDriver.Component("docker.texttechnologylab.org/duui-coh-metrix:latest")
 );
 ```
 
@@ -731,7 +754,7 @@ By default all indices are computed. Two optional parameters select a subset;
 indices that are not selected are neither computed nor output:
 
 ```java
-new DUUIDockerDriver.Component("docker.texttechnologylab.org/v2/duui-coh-metrix:latest")
+new DUUIDockerDriver.Component("docker.texttechnologylab.org/duui-coh-metrix:latest")
     .withParameter("include_indices", "Descriptive,LSA")
     .withParameter("exclude_indices", "DESPC,LSAGN,LSAGNd")
 ```
@@ -787,7 +810,7 @@ indices also get their fallbacks next to the main record when its resources are
 available, e.g. to show every value side by side:
 
 ```java
-new DUUIDockerDriver.Component("docker.texttechnologylab.org/v2/duui-coh-metrix:latest")
+new DUUIDockerDriver.Component("docker.texttechnologylab.org/duui-coh-metrix:latest")
     .withParameter("all_records", "true")
 ```
 
@@ -808,7 +831,7 @@ its vector space, chosen by the tool or user that wrote it (`duui-spacy`:
 optional parameter `vectors` selects them by this name:
 
 ```java
-new DUUIDockerDriver.Component("docker.texttechnologylab.org/v2/duui-coh-metrix:latest")
+new DUUIDockerDriver.Component("docker.texttechnologylab.org/duui-coh-metrix:latest")
     .withParameter("vectors", "SPACYlg")
 ```
 
