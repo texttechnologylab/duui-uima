@@ -1,7 +1,7 @@
 # Coh-Metrix labels: two-layer scheme
 
 Status: decided on 28 October 2026, implemented in version 0.2.0; updated for 0.6.0 (4 November 2026, section
-"0.6.0: main records, fallbacks and variants"). The rules for adding or changing an index
+"0.6.0: main records, fallbacks and variants") and 0.8.0 (2 December 2026, section "0.8.0: SMINTEr"). The rules for adding or changing an index
 are in `README.md` under "Index labels"; this document keeps the background. The scheme replaces the
 three-layer scheme of 0.1.x (`label_v3`, public `label_ttlab` with deviation suffixes, `label_internal`). It
 takes up a colleague's proposal for public labels that name the kind of deviation, and the original
@@ -94,14 +94,14 @@ The main record of each index comes first; a fallback replaces it only if its re
 |---|---|---|---|---|---|
 | DES*, CRF*, LD*, SYN*, DR* except DRNEG, WRDNOUN … WRDPRP3p | V3 | same as public | same as public | original | original |
 | PC* (16): models `refa-en-rr-gn-cr5` / `refv1-ud-rr-cr5` (computed since 0.7.0) | `PCNARz` | `PCNARz_REFIT_REFa` | `PCNARz_REFIT_REFv1` | refit | refit |
-| … variant: models fitted on CLEAR / translated CLEAR (computed since 0.7.0) | | `PCNARz_REFIT_CLEAR` | `PCNARz_REFIT_CLEARtr` | refit | refit |
+| … variant: models fitted on CLEAR / translated CLEAR (computed since 0.7.0; `None` in 0.8.0 until refitted) | | `PCNARz_REFIT_CLEAR` | `PCNARz_REFIT_CLEARtr` | refit | refit |
 | LSA* (8), SMCAUSlsa | `LSASS1` | `LSASS1_EMB_SPACYlg` | `LSASS1_EMB_SPACYlg` | emb | emb |
 | CNC* (9) | `CNCAll` | `CNCAll_DIMLEXeng_GUM` | `CNCAll_DIMLEX` | counterpart | counterpart |
 | … fallback (without DiMLex / DiMLex-Eng) | | `CNCAll_LLMlist` | `CNCAll_LLMlist` | llmlist | llmlist |
 | SMCAUSv, SMINTEp | `SMCAUSv` | `SMCAUSv_WN` | `SMCAUSv_GN` / `SMCAUSv_SEEDlist` | original | counterpart |
 | SMCAUSvp, SMCAUSr | `SMCAUSvp` | `SMCAUSvp_WN_DIMLEXeng_GUM` | `SMCAUSvp_GN_DIMLEX` / `SMCAUSvp_SEEDlist_DIMLEX` | counterpart | counterpart |
 | … fallback (without DiMLex / DiMLex-Eng) | | `SMCAUSvp_WN_LLMlist` | `SMCAUSvp_GN_LLMlist` / `SMCAUSvp_SEEDlist_LLMlist` | llmlist | counterpart, llmlist |
-| SMINTEr | `SMINTEr` | `SMINTEr_WN_LLMlist` | `SMINTEr_GN_LLMlist` / `SMINTEr_SEEDlist_LLMlist` | original | counterpart |
+| SMINTEr (purpose clauses on the parse since 0.8.0; until 0.7.0 `_LLMlist`) | `SMINTEr` | `SMINTEr_WN` | `SMINTEr_GN` / `SMINTEr_SEEDlist` | original | counterpart |
 | SMCAUSwn, WRDPOLc, WRDHYPn/v/nv | `WRDPOLc` | `WRDPOLc_WN` | `WRDPOLc_GN` | original | counterpart |
 | SMTEMP | `SMTEMP` | `SMTEMP_LLMlist` | `SMTEMP_LLMlist_GN` / `SMTEMP_LLMlist` | llmlist | llmlist |
 | DRNEG | `DRNEG` | `DRNEG_LLMlist` | `DRNEG_LLMlist` | llmlist | llmlist |
@@ -277,6 +277,17 @@ work was never released):
   words" (Fog, Dale-Chall, Spache) carry `TEXTSTATlist`, textstat's easy-word list.
 - README rule 9 (no placeholders) gets an exception (decided 2026-11-04): a record whose model waits for its refit is
   emitted as `None` with the reason, so its label stays stable (the PC* records).
+
+## 0.8.0: SMINTEr
+
+SMINTEr's intentional particles are purpose clauses read on the dependency parse since 0.8.0 (coh-metrix_resurrection
+0.6.2-py; README, "Index definitions and deviations"), no longer a word list. Parsing is preprocessing (rule 4), so the
+label names only the verb inventory: `SMINTEr_WN`, `SMINTEr_GN` / `SMINTEr_SEEDlist` instead of `..._LLMlist`; with mapped
+relations `SMINTEr_TIGERmap_GN` etc., as before. Its version goes from 2.0 to 3.0. The question whether the intentional
+particle lists are LLM-generated no longer affects the label: they are used only for a request without a parse.
+
+SMINTEr is an input of the CLEAR models, which were fitted on the old values. Their records (`PCNARz_REFIT_CLEAR`, ...)
+keep their labels and are `None` with the reason until the models are refitted (the exception to rule 9 above).
 
 ## Consequences
 
