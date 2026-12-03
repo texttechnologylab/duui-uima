@@ -17,5 +17,5 @@ COPY src/main/python/ .
 COPY --from=java-build /build/target/classes /app/java/classes
 COPY --from=java-build /build/lib /app/java/lib
 
-EXPOSE 9715
-CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "9715"]
+EXPOSE 9714
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "9714"]
