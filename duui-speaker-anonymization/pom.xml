@@ -46,6 +46,18 @@
             </roles>
             <timezone>Europe/Berlin</timezone>
         </developer>
+        <developer>
+            <id>bagci</id>
+            <name>Mevlüt Bagci</name>
+            <email>bagci@em.uni-frankfurt.de</email>
+            <url>https://www.texttechnologylab.org/team/mevl%c3%bct-bagci/</url>
+            <organization>Goethe University Frankfurt / Texttechnology Lab</organization>
+            <organizationUrl>https://www.texttechnologylab.org</organizationUrl>
+            <roles>
+                <role>Research assistant</role>
+            </roles>
+            <timezone>Europe/Berlin</timezone>
+        </developer>
     </developers>
 
     <build>
@@ -65,7 +77,8 @@
     </build>
 
     <properties>
-        <maven.compiler.release>21</maven.compiler.release>
+        <maven.compiler.source>21</maven.compiler.source>
+        <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <dkpro.core.version>2.4.0</dkpro.core.version>
     </properties>
@@ -100,6 +113,12 @@
                     <artifactId>Utilities</artifactId>
                 </exclusion>
             </exclusions>
+        </dependency>
+
+        <dependency>
+            <groupId>com.github.texttechnologylab</groupId>
+            <artifactId>UIMATypeSystem</artifactId>
+            <version>3.0.14</version>
         </dependency>
 
         <dependency>

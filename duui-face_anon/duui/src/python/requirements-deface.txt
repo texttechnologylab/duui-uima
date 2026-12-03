@@ -1,0 +1,6 @@
+deface==1.5.0
+fastapi==0.112.2
+pydantic==2.8.2
+uvicorn==0.20.0
+opencv-python==4.10.0.84
+numpy==1.26.4

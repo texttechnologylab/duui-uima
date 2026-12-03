@@ -6,6 +6,7 @@ from pathlib import Path
 
 import cv2
 import face_alignment
+import torch
 import numpy as np
 import numpy.linalg as npla
 from PIL import Image
@@ -363,7 +364,7 @@ if __name__ == "__main__":
 
     # sfd for SFD, dlib for Dlib and folder for existing bounding boxes.
     fa = face_alignment.FaceAlignment(
-        face_alignment.LandmarksType.TWO_D, face_detector="sfd"
+        face_alignment.LandmarksType.TWO_D, face_detector="sfd", device="cuda" if torch.cuda.is_available() else "cpu"
     )
     pil_image = load_image(args.image_path)
     face_images, image_to_face_matrices = extract_faces(

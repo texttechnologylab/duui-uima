@@ -1,0 +1,7 @@
+mediapipe==1.2.3
+opencv-contrib-python==4.10.0.84
+numpy==1.26.4
+pillow==10.4.0
+fastapi==0.112.2
+pydantic==2.8.2
+uvicorn==0.20.0

@@ -6,3 +6,5 @@ venv/
 target/
 Dockerfile-cuda
 /src/main/python/models/*.pt
+/src/main/python/models/*.pth
+.idea

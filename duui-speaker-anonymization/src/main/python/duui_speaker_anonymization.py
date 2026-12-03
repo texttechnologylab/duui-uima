@@ -79,6 +79,9 @@ class DUUIResponse(BaseModel):
     original_text: str
     anonymized_audio: str
     warning: Optional[str] = None
+    model_name: str = "ims"
+    model_version: str = "toucan-v2.5"
+    model_source: str = "https://github.com/DigitalPhonetics/speaker-anonymization"
 
 
 class DUUIDocumentation(BaseModel):
@@ -166,7 +169,7 @@ with open(os.path.join(_this_dir, "typesystem.xml"), "rb") as _f:
 def get_input_output() -> JSONResponse:
     return JSONResponse(content=jsonable_encoder({
         "inputs": [],
-        "outputs": [],
+        "outputs": ["org.texttechnologylab.annotation.model.MetaData"],
     }))
 
 

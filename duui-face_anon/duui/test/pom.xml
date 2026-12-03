@@ -46,6 +46,18 @@
             </roles>
             <timezone>Europe/Berlin</timezone>
         </developer>
+        <developer>
+            <id>bagci</id>
+            <name>Mevlüt Bagci</name>
+            <email>bagci@em.uni-frankfurt.de</email>
+            <url>https://www.texttechnologylab.org/team/mevl%c3%bct-bagci/</url>
+            <organization>Goethe University Frankfurt / Texttechnology Lab</organization>
+            <organizationUrl>https://www.texttechnologylab.org</organizationUrl>
+            <roles>
+                <role>Research assistant</role>
+            </roles>
+            <timezone>Europe/Berlin</timezone>
+        </developer>
     </developers>
 
     <build>
@@ -107,7 +119,7 @@
             <groupId>com.github.texttechnologylab</groupId>
             <artifactId>UIMATypeSystem</artifactId>
 <!--                <version>9806cc024d08aa3164bbe1bd00adc09d408cdf0b</version>-->
-                <version>uima-3-SNAPSHOT</version>
+                <version>3.0.14</version>
         </dependency>
 
         <dependency>
