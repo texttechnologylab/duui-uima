@@ -38,7 +38,7 @@ app = FastAPI(
     redoc_url=None,
     title="DUUI Video Anonymization",
     description="Video anonymization for TTLab DUUI",
-    version="1.2",
+    version="1.3",
     terms_of_service="https://www.texttechnologylab.org/legal_notice/",
     contact={
         "name": "Tim Wolf",
