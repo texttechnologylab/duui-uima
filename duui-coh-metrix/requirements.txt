@@ -63,7 +63,7 @@ textstat-ttlab==0.7.12.post2
 threadpoolctl==3.7.0
 toposort==1.10
 tqdm==4.70.1
-ttlab-coh-metrix==0.8.2
+ttlab-coh-metrix==0.8.3
 typing-extensions==4.16.0
 typing-inspection==0.4.4
 tzdata==2026.5

@@ -1,6 +1,6 @@
 # CLEAR refit: which index records go into the PCA
 
-Generated 2026-11-04 from `easability/pca_input_measures.csv` and the index catalog of `src/main/python/duui.py` (duui-coh-metrix 0.6.0). The PCA takes the **main record** of each input index, by internal label and language (columns `labels_en`, `labels_de` of `pca_input_measures.csv`; stored in the model as `labels_internal`). German labels with `GN` assume GermaNet is mounted. Measure numbers and names: Arthur C. Graesser, Danielle S. McNamara and Jonna M. Kulikowich, ["Coh-Metrix: Providing Multilevel Analyses of Text Characteristics"](https://doi.org/10.3102/0013189X11413260), Educational Researcher 40(5), 223–234, 2011, Table 1.
+Generated 2026-11-04 from `easability/pca_input_measures.csv` and the index catalog of `src/main/python/duui.py` (duui-coh-metrix 0.6.0); SMINTEr labels updated 2026-12-03 for the refit on 0.8.2 (`SMINTEr_WN` / `SMINTEr_GN` since 0.8.0). The PCA takes the **main record** of each input index, by internal label and language (columns `labels_en`, `labels_de` of `pca_input_measures.csv`; stored in the model as `labels_internal`). German labels with `GN` assume GermaNet is mounted. Measure numbers and names: Arthur C. Graesser, Danielle S. McNamara and Jonna M. Kulikowich, ["Coh-Metrix: Providing Multilevel Analyses of Text Characteristics"](https://doi.org/10.3102/0013189X11413260), Educational Researcher 40(5), 223–234, 2011, Table 1.
 
 ## Inputs
 
@@ -51,7 +51,7 @@ Generated 2026-11-04 from `easability/pca_input_measures.csv` and the index cata
 | 45 | Dissimilarity of parts of speech between sentences | `SYNMEDpos` | `SYNMEDpos` |  |
 | 46 | Dissimilarity of words between sentences | `SYNMEDwrd` | `SYNMEDwrd` |  |
 | 47 | Causal cohesion | `SMCAUSr_WN_DIMLEXeng_GUM` | `SMCAUSr_GN_DIMLEX` |  |
-| 48 | Intentional cohesion | `SMINTEr_WN_LLMlist` | `SMINTEr_GN_LLMlist` | excluded until 0.6.0 (undefined for 71% of CLEAR with 0.2.0's particles / verbs); since 0.6.0 particles / (verbs + 1), always defined (decided 2026-11-04) |
+| 48 | Intentional cohesion | `SMINTEr_WN` | `SMINTEr_GN` | excluded until 0.6.0 (undefined for 71% of CLEAR with 0.2.0's particles / verbs); since 0.6.0 particles / (verbs + 1), always defined (decided 2026-11-04); since 0.8.0 the particles are purpose clauses on the parse |
 | 49 | Verb overlap—adjacent | `SMCAUSwn_WN` | `SMCAUSwn_GN` |  |
 | 50 | LSA verb overlap—adjacent sentences | `SMCAUSlsa_EMB_SPACYlg` | `SMCAUSlsa_EMB_SPACYlg` | spaCy lg vectors instead of TASA LSA space |
 | 51 | Temporal cohesion | `SMTEMP_LLMlist` | `SMTEMP_LLMlist_GN` |  |

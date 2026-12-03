@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-11-04T21:21:19+00:00",
-  "indices_file": "/storage/projects/CORE/projects2/coh_metrix/clear_corpus/indices_de_kolibri-1-q4km_0.6.0.csv",
-  "model_file": "src/main/resources/easability/text_easability_de_cleartr.json",
+  "created_at": "2026-12-03T13:07:52+00:00",
+  "indices_file": "/storage/projects/CORE/projects2/coh_metrix/clear_corpus/indices_de_kolibri-1-q4km_0.8.2.csv",
+  "model_file": "/home/staff_homes/dbaumart/dev/git/ttlab-coh-metrix/src/ttlab_coh_metrix/resources/easability/text_easability_de_cleartr.json",
   "documents": 4669,
   "documents_with_imputed_values": 32,
   "measures": [
@@ -59,7 +59,7 @@
   "n_components": 8,
   "rotation": "varimax (factor_analyzer.rotator.Rotator defaults)",
   "standardization": "sklearn StandardScaler (population SD) after SimpleImputer(strategy='mean')",
-  "explained_variance_ratio_total": 0.6259675229783279,
+  "explained_variance_ratio_total": 0.6264076916288553,
   "high_correlation_threshold": 0.9,
   "versions": {
     "python": "3.12.15",
