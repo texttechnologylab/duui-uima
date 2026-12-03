@@ -121,7 +121,7 @@ component expects and checks each file against its SHA-256 (library README,
 "Resources"). Use a folder outside the repository:
 
 ```
-pip install ttlab-coh-metrix==0.8.1
+pip install ttlab-coh-metrix==0.8.2
 ttlab-coh-metrix download /path/to/external
 ```
 
@@ -130,7 +130,7 @@ or with the image itself:
 ```
 docker run --rm --user "$(id -u):$(id -g)" --entrypoint ttlab-coh-metrix \
   -v /path/to/external:/usr/src/app/src/main/resources/external \
-  docker.texttechnologylab.org/duui-coh-metrix:0.8.1 \
+  docker.texttechnologylab.org/duui-coh-metrix:0.8.2 \
   download /usr/src/app/src/main/resources/external
 ```
 
@@ -143,7 +143,7 @@ to you, so start the container with your user:
 ```
 docker run --rm -p 1000:9714 --user "$(id -u):$(id -g)" \
   -v /path/to/external:/usr/src/app/src/main/resources/external \
-  docker.texttechnologylab.org/duui-coh-metrix:0.8.1
+  docker.texttechnologylab.org/duui-coh-metrix:0.8.2
 ```
 
 Without it the component runs, but the English WordNet indices are `None`, and
