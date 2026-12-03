@@ -121,7 +121,7 @@ component expects and checks each file against its SHA-256 (library README,
 "Resources"). Use a folder outside the repository:
 
 ```
-pip install ttlab-coh-metrix==0.8.1
+pip install ttlab-coh-metrix==0.8.2
 ttlab-coh-metrix download /path/to/external
 ```
 
@@ -130,7 +130,7 @@ or with the image itself:
 ```
 docker run --rm --user "$(id -u):$(id -g)" --entrypoint ttlab-coh-metrix \
   -v /path/to/external:/usr/src/app/src/main/resources/external \
-  docker.texttechnologylab.org/duui-coh-metrix:0.8.1 \
+  docker.texttechnologylab.org/duui-coh-metrix:0.8.2 \
   download /usr/src/app/src/main/resources/external
 ```
 
@@ -143,7 +143,7 @@ to you, so start the container with your user:
 ```
 docker run --rm -p 1000:9714 --user "$(id -u):$(id -g)" \
   -v /path/to/external:/usr/src/app/src/main/resources/external \
-  docker.texttechnologylab.org/duui-coh-metrix:0.8.1
+  docker.texttechnologylab.org/duui-coh-metrix:0.8.2
 ```
 
 Without it the component runs, but the English WordNet indices are `None`, and
@@ -886,7 +886,14 @@ docker logs --timestamps --follow duui-coh-metrix-pipeline
 
 ## Cite
 
-If you want to use the DUUI image please quote this as follows:
+If you use this component, please cite the paper on Coh-Metrix for German:
+
+Daniel Baumartz, Maxim Konca, Alexander Mehler, Mevlüt Bagci, Felix Voll and
+Quentin Weinbrenner. (2026). "Coh-Metrix for German: Development, Validation,
+and Cross-Linguistic Evaluation of a Multilevel Text Analysis Resource."
+arXiv:2612.02824 [cs.CL]. [[arXiv](https://arxiv.org/abs/2612.02824)]
+
+and DUUI:
 
 Alexander Leonhardt, Giuseppe Abrami, Daniel Baumartz and Alexander Mehler.
 (2023). "Unlocking the Heterogeneous Landscape of Big Data NLP with DUUI."
@@ -897,6 +904,16 @@ Findings of the Association for Computational Linguistics: EMNLP 2023,
 ### BibTeX
 
 ```
+@misc{Baumartz:et:al:2026,
+      title={Coh-Metrix for German: Development, Validation, and Cross-Linguistic Evaluation of a Multilevel Text Analysis Resource},
+      author={Daniel Baumartz and Maxim Konca and Alexander Mehler and Mevlüt Bagci and Felix Voll and Quentin Weinbrenner},
+      year={2026},
+      eprint={2612.02824},
+      archivePrefix={arXiv},
+      primaryClass={cs.CL},
+      url={https://arxiv.org/abs/2612.02824},
+}
+
 @inproceedings{Leonhardt:et:al:2023,
   title     = {Unlocking the Heterogeneous Landscape of Big Data {NLP} with {DUUI}},
   author    = {Leonhardt, Alexander and Abrami, Giuseppe and Baumartz, Daniel and Mehler, Alexander},
