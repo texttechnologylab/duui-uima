@@ -121,7 +121,7 @@ component expects and checks each file against its SHA-256 (library README,
 "Resources"). Use a folder outside the repository:
 
 ```
-pip install ttlab-coh-metrix==0.8.2
+pip install ttlab-coh-metrix==0.8.3
 ttlab-coh-metrix download /path/to/external
 ```
 
@@ -130,7 +130,7 @@ or with the image itself:
 ```
 docker run --rm --user "$(id -u):$(id -g)" --entrypoint ttlab-coh-metrix \
   -v /path/to/external:/usr/src/app/src/main/resources/external \
-  docker.texttechnologylab.org/duui-coh-metrix:0.8.2 \
+  docker.texttechnologylab.org/duui-coh-metrix:0.8.3 \
   download /usr/src/app/src/main/resources/external
 ```
 
@@ -143,7 +143,7 @@ to you, so start the container with your user:
 ```
 docker run --rm -p 1000:9714 --user "$(id -u):$(id -g)" \
   -v /path/to/external:/usr/src/app/src/main/resources/external \
-  docker.texttechnologylab.org/duui-coh-metrix:0.8.2
+  docker.texttechnologylab.org/duui-coh-metrix:0.8.3
 ```
 
 Without it the component runs, but the English WordNet indices are `None`, and
@@ -338,33 +338,40 @@ corpus, so the models here are fitted again on other reference corpora:
 | Records | Model | Reference corpus |
 |---|---|---|
 | `PC*_REFIT_REFa` (English), `PC*_REFIT_REFv1` (German), main records | `text_easability_en_refa-en-rr-gn-cr5.json`, `text_easability_de_refv1-ud-rr-cr5.json` (Maxim Konca, fitted on the values of this component, 2026-11-05) | 9 registers × 1,000 passages of 250–350 words each (news report, personal narrative, encyclopedia, informational description, research and expert, how-to, opinion/review/advice, persuasion/commercial, fiction). English: FineWeb sample-10BT, wiki40b, Wikinews, Intereconomics, fiction 1900–1918 from PG-19; German: FineWeb-2 and other web sources, fiction 1900–1930 from de-Corp. PCA on standardized inputs with Varimax rotation; the English components are named by their congruence with the German model |
-| `PC*_REFIT_CLEAR` (English), `PC*_REFIT_CLEARtr` (German), variants; `None` in 0.8.0 until refitted (see below) | `text_easability_en_clear.json`, `text_easability_de_cleartr.json` | the [CommonLit Ease of Readability (CLEAR) corpus](https://github.com/scrosseye/CLEAR-Corpus) (Crossley et al., 2022), 4,724 excerpts; German: CLEAR translated into German (Kolibri-1 Q4_K_M, 4,669 excerpts without truncated translations and paragraph mismatches) |
+| `PC*_REFIT_CLEAR` (English), `PC*_REFIT_CLEARtr` (German), variants; refitted on the values of 0.8.2 (`None` in 0.8.0–0.8.2, see below) | `text_easability_en_clear.json`, `text_easability_de_cleartr.json` | the [CommonLit Ease of Readability (CLEAR) corpus](https://github.com/scrosseye/CLEAR-Corpus) (Crossley et al., 2022), 4,724 excerpts; German: CLEAR translated into German (Kolibri-1 Q4_K_M, 4,669 excerpts without truncated translations and paragraph mismatches) |
 
-**Both are computed since 0.7.0; the CLEAR models wait for a refit in 0.8.0.**
-Both are fitted on the values of this component (0.6.0; 0.7.0 computes the same
-index values, 0.8.0 the same inputs of REFa/REFv1): REFa/REFv1 as cr5
-(the English cr5 refitted on reference corpus A parsed with the full ELECTRA
-tokenizer, the German cr5 equal to cr4), CLEAR on 2026-11-04 (see below). In
-0.6.0 they were `None` with an error: the main models of 0.5.0-py had other
-SYNNP, LSAGN and German SMTEMP values as inputs (`MODEL_INPUTS_CHANGED` in
-`duui.py`, empty since cr4), the CLEAR models those of 0.2.0. On the same CLEAR
-texts the two model families agree for most components (z score correlation
-0.80–0.99), except German Temporality and, in English, Verb cohesion and
-Temporality: there the English cr5 names the components the other way round
-(its "Semantic overlap", PCVERB, is the CLEAR model's PCTEMP; its "Third-person
-narration", PCTEMP, is the CLEAR model's PCVERB with the opposite sign).
+**Both are computed since 0.7.0 and again since 0.8.3.** Both are fitted on
+the values of this component: REFa/REFv1 as cr5 on those of 0.6.0 (0.7.0 and
+0.8.x compute the same inputs of REFa/REFv1; the English cr5 refitted on
+reference corpus A parsed with the full ELECTRA tokenizer, the German cr5 equal
+to cr4), CLEAR on those of 0.8.2 (2026-12-03, see below). In 0.6.0 they were
+`None` with an error: the main models of 0.5.0-py had other SYNNP, LSAGN and
+German SMTEMP values as inputs (`MODEL_INPUTS_CHANGED` in the library's
+`records.py`, empty since cr4), the CLEAR models those of 0.2.0. On the same
+CLEAR texts the two model families agree for most components (z score
+correlation 0.80–0.98), except German Temporality and, in English, Verb
+cohesion and Temporality: there the English cr5 names the components the other
+way round (its "Semantic overlap", PCVERB, is the CLEAR model's PCTEMP; its
+"Third-person narration", PCTEMP, is the CLEAR model's PCVERB with the opposite
+sign).
 
 0.8.0 counts SMINTEr's intentional particles as purpose clauses on the parse
 (see [Index definitions and deviations](#index-definitions-and-deviations)).
 SMINTEr is one of the 49 inputs of the CLEAR models, not of REFa/REFv1. With the
-weights fitted on the old values, the CLEAR components would shift by up to 2.2
-z units on 460 English texts (CLEAR and OneStopEnglish; German up to 0.4 on 296
-translated CLEAR texts). So in 0.8.0 the `PC*_REFIT_CLEAR` /
-`PC*_REFIT_CLEARtr` records are `None` with the reason ("not computed: the Text
-Easability model en_clear was fitted on inputs computed differently (SMINTEr);
-..."), until the models are refitted on 0.8.0's values
-(`CLEAR_INPUTS_CHANGED` in `duui.py`; empty the list of a language after its
-refit).
+weights fitted on the old values (0.6.0, 2026-11-04), the CLEAR components would
+have shifted by up to 2.2 z units on 460 English texts, so in 0.8.0–0.8.2 the
+`PC*_REFIT_CLEAR` / `PC*_REFIT_CLEARtr` records were `None` with the reason
+("not computed: the Text Easability model en_clear was fitted on inputs computed
+differently (SMINTEr); ..."; `CLEAR_INPUTS_CHANGED` in the library's
+`records.py`). 0.8.3 (ttlab-coh-metrix 0.8.3) ships the CLEAR models refitted
+on the values of 0.8.2 and computes the records again (index version 1.1). The
+German model is practically unchanged (z score correlation with the model of
+2026-11-04 0.99 or higher per component). In English, where the earlier word
+list found few intentional particles (SMINTEr old vs new: r = 0.21), the
+components keep their marker measures but shift (correlation 0.87–0.995); Verb
+cohesion shifts most (0.87): it now also loads on SMINTEr and correlates less
+with the CLEAR difficulty ratings (BT easiness ρ 0.46 → 0.33), while Narrativity
+correlates more (0.25 → 0.42).
 
 How the components are computed: the inputs are standardized with the reference
 corpus' mean and SD, the z score is the weighted sum, the percentile the share
@@ -381,29 +388,37 @@ Semantic overlap), z score" (provisional).
 `python download_resources.py <external_dir> --clear` writes
 `CLEAR_corpus_final.csv` to the corpus directory (`CLEAR_DIR` in
 `ClearCorpusCohMetrixTest`, `/storage/projects/CORE/projects2/coh_metrix/clear_corpus`;
-`$CLEAR` below). `ClearCorpusCohMetrixTest` runs the default pipeline on
-CLEAR's own paragraphs (one per line) and writes one XMI per excerpt to
-`$CLEAR/xmi_en_0.6.0` (German, from the translation:
-`$CLEAR/xmi_de_kolibri-1-q4km_0.6.0`). It needs the services of the default
-pipeline (system properties as in `CohMetrixUdPipelineTest`), Coh-Metrix 0.6.0
-with GermaNet and the resources supplied by the user mounted: they are model
-inputs. The PCA inputs are the main records of the indices
-(`easability/pca_input_measures.csv`, internal labels per language in
-`labels_en` / `labels_de`; written to the model as `labels_internal`). The PCA
-scripts use the dependencies in `requirements-dev.txt` (Python 3.12):
+`$CLEAR` below). `ClearCorpusCohMetrixTest#runPipeline` runs the default
+pipeline on CLEAR's own paragraphs (one per line) and writes one XMI per excerpt
+to `$CLEAR/xmi_en_<version>` (German, from the translation:
+`$CLEAR/xmi_de_kolibri-1-q4km_<version>`), `<version>` being the Coh-Metrix
+version the service must report (`COH_METRIX_VERSION`). It needs the services of
+the default pipeline (system properties as in `CohMetrixUdPipelineTest`) and
+Coh-Metrix with GermaNet and the resources supplied by the user mounted: they
+are model inputs. If only Coh-Metrix changed, `recomputeCohMetrix` /
+`recomputeCohMetrixGermanTranslation` reuse the XMIs of an earlier run
+(`PREPROCESSED_WITH`; its preprocessing versions are those of the default
+pipeline), remove their Coh-Metrix output and run only Coh-Metrix; they need
+only `-Dcohmetrix.url` and continue an interrupted run. The PCA inputs are the
+main records of the indices (`easability/pca_input_measures.csv`, internal
+labels per language in `labels_en` / `labels_de`; written to the model as
+`labels_internal`). The PCA scripts use the dependencies in
+`requirements-dev.txt` (Python 3.12). The refit of 2026-12-03 (Coh-Metrix
+0.8.2 on the XMIs of the 0.6.0 run):
 
 ```bash
 CLEAR=/storage/projects/CORE/projects2/coh_metrix/clear_corpus
 LIB=/path/to/ttlab-coh-metrix   # the models are shipped with the library: a refit needs a library release
-URLS="-Dwtpsplit.url=... -Dsomajo.url=... -Dstanza.url=... -Dspacy.url=... -Dremove.url=... -Dcohmetrix.url=..."
-mvn test -Dtest='ClearCorpusCohMetrixTest#runPipeline' $URLS
-python easability/extract_indices.py $CLEAR/xmi_en_0.6.0 $CLEAR/indices_en_0.6.0.csv
-python easability/pca.py $CLEAR/indices_en_0.6.0.csv easability/results/clear_en_pca \
+mvn test -Dtest='ClearCorpusCohMetrixTest#recomputeCohMetrix' -Dcohmetrix.url=...
+python easability/extract_indices.py $CLEAR/xmi_en_0.8.2 $CLEAR/indices_en_0.8.2.csv
+python easability/pca.py $CLEAR/indices_en_0.8.2.csv easability/results/clear_en_pca \
     --model $LIB/src/ttlab_coh_metrix/resources/easability/text_easability_en_clear.json --language en \
-    --corpus "CLEAR corpus (Crossley et al. 2022), CLEAR_corpus_final.csv, 4724 excerpts; duui-coh-metrix 0.6.0, default pipeline" \
+    --corpus "CLEAR corpus (Crossley et al. 2022), CLEAR_corpus_final.csv, 4724 excerpts; duui-coh-metrix 0.8.2, default pipeline (preprocessing of the 0.6.0 run: wtpsplit 1.1.0, SoMaJo 1.0.0, Stanza 1.0.0, spaCy 0.9.0)" \
     --label-suffix _REFIT_CLEAR
 ```
 
+(A full run instead: `ClearCorpusCohMetrixTest#runPipeline` with
+`-Dwtpsplit.url=... -Dsomajo.url=... -Dstanza.url=... -Dspacy.url=... -Dremove.url=... -Dcohmetrix.url=...`.)
 `pca.py` writes the model and, to `easability/results/clear_en_pca/`, a
 readable summary (`report.md`: comparison with the published components,
 loadings, marker scores, validation against the CLEAR difficulty ratings) and
@@ -413,13 +428,13 @@ the underlying tables, including the component scores of every CLEAR excerpt
 `-Dclear.translation=...`):
 
 ```bash
-mvn test -Dtest='ClearCorpusCohMetrixTest#runPipelineGermanTranslation' $URLS
-python easability/extract_indices.py $CLEAR/xmi_de_kolibri-1-q4km_0.6.0 \
-    $CLEAR/indices_de_kolibri-1-q4km_0.6.0.csv
-python easability/pca.py $CLEAR/indices_de_kolibri-1-q4km_0.6.0.csv \
+mvn test -Dtest='ClearCorpusCohMetrixTest#recomputeCohMetrixGermanTranslation' -Dcohmetrix.url=...
+python easability/extract_indices.py $CLEAR/xmi_de_kolibri-1-q4km_0.8.2 \
+    $CLEAR/indices_de_kolibri-1-q4km_0.8.2.csv
+python easability/pca.py $CLEAR/indices_de_kolibri-1-q4km_0.8.2.csv \
     easability/results/clear_de_kolibri-1-q4km_pca \
     --model $LIB/src/ttlab_coh_metrix/resources/easability/text_easability_de_cleartr.json --language de \
-    --corpus "CLEAR corpus (Crossley et al. 2022), CLEAR_corpus_final.csv, translated into German with Kolibri-1 Q4_K_M (translation_kolibri-1-q4km), excerpts without truncated translations and paragraph mismatches; duui-coh-metrix 0.6.0, default pipeline" \
+    --corpus "CLEAR corpus (Crossley et al. 2022), CLEAR_corpus_final.csv, translated into German with Kolibri-1 Q4_K_M (translation_kolibri-1-q4km), excerpts without truncated translations and paragraph mismatches; duui-coh-metrix 0.8.2, default pipeline (preprocessing of the 0.6.0 run: wtpsplit 1.1.0, SoMaJo 1.0.0, Stanza 1.0.0, spaCy 0.9.0)" \
     --label-suffix _REFIT_CLEARtr
 python easability/compare_models.py easability/results/clear_en_pca \
     easability/results/clear_de_kolibri-1-q4km_pca \
@@ -427,15 +442,16 @@ python easability/compare_models.py easability/results/clear_en_pca \
 ```
 
 Test runs: `-Dclear.limit=N` processes only the first N excerpts,
-`-Dclear.target=DIR` writes to another directory. The models in the repository
-and the results in `easability/results/` are those of the refit on 0.6.0
-(2026-11-04): English 4,724 excerpts, 49 measures, 63.3% of the variance
-explained by the 8 components; German 4,669 excerpts, 49 measures, 62.6%. In
-both, Temporality does not fit its markers (marker score 0.09 English, 0.11
-German; `report.md` in each results directory).
-`ClearCorpusTextEasabilityTest` checks that the component's `_REFIT_CLEAR(tr)`
-records reproduce the PCA scores (every 100th excerpt of the reference corpus,
-against the running service, `-Dcohmetrix.url`).
+`-Dclear.target=DIR` writes to another directory. The models of the library
+and the results in `easability/results/` are those of the refit on 0.8.2
+(2026-12-03): English 4,724 excerpts, 49 measures, 63.4% of the variance
+explained by the 8 components; German 4,669 excerpts, 49 measures, 62.6%. Of
+the 49 inputs only SMINTEr differs from the run on 0.6.0. In both models,
+Temporality does not fit its markers (marker score 0.08 English, 0.11 German;
+`report.md` in each results directory). `ClearCorpusTextEasabilityTest` checks
+that the component's `_REFIT_CLEAR(tr)` records reproduce the PCA scores (every
+100th excerpt of the reference corpus, against the running service,
+`-Dcohmetrix.url`).
 
 ## Index definitions and deviations
 
@@ -483,7 +499,7 @@ If too few valid observations remain, the result is `None`/`Double.NaN`.
 Indices that are always `None` for a language are not emitted (label rule 9):
 the Wiener Sachtextformel `RDWSTF1_ext` to `RDWSTF4_ext` for English (a German
 formula) and `DRGERUND` for German. Records whose model waits for its refit are
-emitted as `None` with the reason (the Text Easability components).
+emitted as `None` with the reason (the Text Easability components; none since 0.8.3).
 
 ## Index labels
 
@@ -619,7 +635,7 @@ lists (`SEEDlist`), and SMTEMP drops `GN`.
 |---|---|---|---|---|---|
 | DES*, CRF*, LD*, SYN*, DR* except DRNEG, WRDNOUN … WRDPRP3p | V3 | same as public | same as public | original | original |
 | PC* (16): models `refa-en-rr-gn-cr5` / `refv1-ud-rr-cr5` (computed since 0.7.0) | `PCNARz` | `PCNARz_REFIT_REFa` | `PCNARz_REFIT_REFv1` | refit | refit |
-| … variant: models fitted on CLEAR / translated CLEAR (computed since 0.7.0; `None` in 0.8.0 until refitted) | | `PCNARz_REFIT_CLEAR` | `PCNARz_REFIT_CLEARtr` | refit | refit |
+| … variant: models fitted on CLEAR / translated CLEAR (computed since 0.7.0; `None` in 0.8.0–0.8.2, refitted in 0.8.3) | | `PCNARz_REFIT_CLEAR` | `PCNARz_REFIT_CLEARtr` | refit | refit |
 | LSA* (8), SMCAUSlsa | `LSASS1` | `LSASS1_EMB_SPACYlg` | `LSASS1_EMB_SPACYlg` | emb | emb |
 | CNC* (9) | `CNCAll` | `CNCAll_DIMLEXeng_GUM` | `CNCAll_DIMLEX` | counterpart | counterpart |
 | … fallback (without DiMLex / DiMLex-Eng) | | `CNCAll_LLMlist` | `CNCAll_LLMlist` | llmlist | llmlist |
@@ -660,7 +676,7 @@ public label `WRDPOLc` and gets a new group, e.g. `WRDPOLc_WOLF`.
 ### Index version
 
 Every record (an index, its fallback or a variant) has a `version` per language,
-starting at `"1.0"` (`VERSIONS` in `duui.py`; `GET /v1/indices` lists
+starting at `"1.0"` (`VERSIONS` in the library's `records.py`; `GET /v1/indices` lists
 `version_de` and `version_en`). It versions the computation of that record,
 independent of the image version in the annotation metadata, so results can be
 compared record by record across releases. The languages can differ, e.g. in

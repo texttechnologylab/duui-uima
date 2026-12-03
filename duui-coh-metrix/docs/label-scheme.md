@@ -94,7 +94,7 @@ The main record of each index comes first; a fallback replaces it only if its re
 |---|---|---|---|---|---|
 | DES*, CRF*, LD*, SYN*, DR* except DRNEG, WRDNOUN … WRDPRP3p | V3 | same as public | same as public | original | original |
 | PC* (16): models `refa-en-rr-gn-cr5` / `refv1-ud-rr-cr5` (computed since 0.7.0) | `PCNARz` | `PCNARz_REFIT_REFa` | `PCNARz_REFIT_REFv1` | refit | refit |
-| … variant: models fitted on CLEAR / translated CLEAR (computed since 0.7.0; `None` in 0.8.0 until refitted) | | `PCNARz_REFIT_CLEAR` | `PCNARz_REFIT_CLEARtr` | refit | refit |
+| … variant: models fitted on CLEAR / translated CLEAR (computed since 0.7.0; `None` in 0.8.0–0.8.2, refitted in 0.8.3) | | `PCNARz_REFIT_CLEAR` | `PCNARz_REFIT_CLEARtr` | refit | refit |
 | LSA* (8), SMCAUSlsa | `LSASS1` | `LSASS1_EMB_SPACYlg` | `LSASS1_EMB_SPACYlg` | emb | emb |
 | CNC* (9) | `CNCAll` | `CNCAll_DIMLEXeng_GUM` | `CNCAll_DIMLEX` | counterpart | counterpart |
 | … fallback (without DiMLex / DiMLex-Eng) | | `CNCAll_LLMlist` | `CNCAll_LLMlist` | llmlist | llmlist |
@@ -265,7 +265,7 @@ work was never released):
 - **0.2.0's resources as fallbacks:** `_WIKI` frequencies (now log10, like SUBTLEX) without SUBTLEX, `_LLMlist`
   connectives and causal particles without DiMLex / DiMLex-Eng, `_MRC` / `_MRCtr` norms without the native norms.
 - **Variants:** `_TEXTSTAT` readability (the textstat library), `_REFIT_CLEAR` / `_REFIT_CLEARtr` Text Easability (`None`
-  with an error until refitted on the current values; refitted on 0.6.0's values on 2026-11-04, computed since 0.7.0). The main readability records are computed by the component itself;
+  with an error until refitted on the current values; refitted on 0.6.0's values on 2026-11-04, computed since 0.7.0; `None` in 0.8.0–0.8.2 because SMINTEr changed, refitted on 0.8.2's values on 2026-12-03, computed again since 0.8.3). The main readability records are computed by the component itself;
   Dale-Chall and Spache use textstat's easy-word list (`TEXTSTATlist`).
 - **Best effort without UD.** On spaCy-only input the dependency relations are mapped to UD in the component; the
   records that read them get a method group right after the public label (`SYNNP_TIGERmap`,

@@ -181,7 +181,7 @@ public class CohMetrixComposerComparisonTest {
     }
 
     /** the frozen CASes contain the output of an old Coh-Metrix version, and its meta data */
-    static void removePreviousOutput(CAS cas) {
+    public static void removePreviousOutput(CAS cas) {
         Type indexType = cas.getTypeSystem().getType(INDEX_TYPE);
         List<FeatureStructure> old = indexed(cas, indexType);
         Set<FeatureStructure> oldSet = new HashSet<>(old);
@@ -197,7 +197,7 @@ public class CohMetrixComposerComparisonTest {
         old.forEach(cas::removeFsFromIndexes);
     }
 
-    static List<FeatureStructure> indexed(CAS cas, Type type) {
+    public static List<FeatureStructure> indexed(CAS cas, Type type) {
         List<FeatureStructure> result = new ArrayList<>();
         FSIterator<FeatureStructure> iterator = cas.getIndexRepository().getAllIndexedFS(type);
         while (iterator.hasNext()) {
