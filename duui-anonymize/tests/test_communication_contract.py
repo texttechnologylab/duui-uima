@@ -9,11 +9,19 @@ class CommunicationContractTests(unittest.TestCase):
         lua_path = Path(__file__).resolve().parents[1] / "src/main/python/communication.lua"
         contents = lua_path.read_text(encoding="utf-8")
 
-        self.assertIn('text = text', contents)
+        self.assertRegex(contents, r'\btext\s*=\s*text,')
         self.assertIn('options = copy_options(params)', contents)
         self.assertIn('selection = resolve_selection(params)', contents)
         self.assertIn('createView("opf_redacted")', contents)
         self.assertIn('detected_spans', contents)
+
+    def test_both_communication_layers_forward_pseudo_options(self) -> None:
+        service_dir = Path(__file__).resolve().parents[1] / "src/main/python"
+        for filename in ("communication.lua", "communication_open.lua"):
+            with self.subTest(filename=filename):
+                contents = (service_dir / filename).read_text(encoding="utf-8")
+                for option in ("pseudo_types", "pseudo_use_nationality"):
+                    self.assertRegex(contents, rf'local OPTION_KEYS = \{{[^}}]*"{option}"')
 
 
 if __name__ == "__main__":
