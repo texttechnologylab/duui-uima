@@ -46,7 +46,13 @@ Requires the [Docker Unified UIMA Interface (DUUI)](https://github.com/texttechn
 ```bash
 docker run -p 9714:9714 docker.texttechnologylab.org/duui-face-anon-simple
 ```
-Find available image tags: [Docker Registry](https://docker.texttechnologylab.org/v2/duui-mutlimodality-transformer/tags/list)
+
+GPU (CUDA 12.8, includes Blackwell / RTX PRO 6000; needs NVIDIA driver >= 570):
+
+```bash
+docker run --gpus all -p 9714:9714 docker.texttechnologylab.org/duui-face-anon-simple:0.2-cuda
+```
+Find available image tags: [Docker Registry](https://docker.texttechnologylab.org/v2/duui-face-anon-simple/tags/list)
 
 
 ## Use within DUUI
