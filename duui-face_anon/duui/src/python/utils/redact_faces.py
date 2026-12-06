@@ -1,6 +1,7 @@
 import argparse
 import cv2
 import face_alignment
+import torch
 import numpy as np
 from PIL import Image
 
@@ -111,7 +112,7 @@ def redact_faces_in_image(
     fa = face_alignment_model
     if fa is None:
         fa = face_alignment.FaceAlignment(
-            face_alignment.LandmarksType.TWO_D, face_detector="sfd"
+            face_alignment.LandmarksType.TWO_D, face_detector="sfd", device="cuda" if torch.cuda.is_available() else "cpu"
         )
 
     # Extract faces from the image

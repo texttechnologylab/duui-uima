@@ -19,6 +19,10 @@ function serialize(inputCas, outputStream, parameters)
     local pixel = parameters["pixel"] if parameters["pixel"]==nil then pixel=16 end
 
 
+    local threshold = parameters["threshold"] or 0.2
+    local mask_scale = parameters["mask_scale"] or 1.3
+    local boxes = parameters["boxes"] or "False"
+
     -- all the other possible settings
     local diffusion_model = parameters["diffusion_model"] if parameters["diffusion_model"]==nil then diffusion_model = "sd2-community/stable-diffusion-2-1"  end
     local clip_model = parameters["clip_model"] if parameters["clip_model"]==nil then clip_model = "openai/clip-vit-large-patch14" end
@@ -91,6 +95,9 @@ function serialize(inputCas, outputStream, parameters)
         segment_duration = segment_duration,
         representative_frames = representative_frames,
         redact_type = redact_type,
+        threshold = threshold,
+        mask_scale = mask_scale,
+        boxes = boxes,
         face_type = face_type,
         blur = blur,
         pixel = pixel,
@@ -125,27 +132,14 @@ function deserialize(inputCas, inputStream)
             warning_i:addToIndexes()
         end
     end
-    -- metadata
-     --if results['model_source'] ~= nil and results['model_version'] ~= nil and results['model_name'] ~= nil and results['model_lang'] ~= nil then
-     --   --print("GetInfo")
-     --   local source = results["model_source"]
-     --   local model_version = results["model_version"]
-     --   local model_name = results["model_name"]
-     --   local model_lang = results["model_lang"]
-     --
-     --   --print("setMetaData")
-     --   local model_meta = luajava.newInstance("org.texttechnologylab.annotation.model.MetaData", inputCas)
-     --   model_meta:setModelVersion(model_version)
-     --   --         print(model_version)
-     --   model_meta:setModelName(model_name)
-     --   --         print(model_name)
-     --   model_meta:setSource(source)
-     --   --         print(source)
-     --   model_meta:setLang(model_lang)
-     --   --         print(model_lang)
-     --   model_meta:addToIndexes()
+    if results['model_name'] ~= nil and results['model_name'] ~= "" then
+        local model_meta = luajava.newInstance("org.texttechnologylab.annotation.model.MetaData", inputCas)
+        model_meta:setModelName(results['model_name'])
+        model_meta:setModelVersion(results['model_version'])
+        model_meta:setSource(results['model_source'])
+        model_meta:addToIndexes()
+    end
 
-    --end
     -- anonymiyed images
     if results['output_images'] ~= nil then
         local output_images = results['output_images']

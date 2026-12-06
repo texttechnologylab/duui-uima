@@ -147,12 +147,23 @@ public class AnonTest {
     public void readImagesInCas(String name) throws Exception {
         int i = 0;
         JCas view = cas.getView("output");
+        if (!JCasUtil.select(view, Image.class).isEmpty()) {
+            assertModelMetadata(view);
+        }
         for (Image image : JCasUtil.select(view, Image.class)){
             saveBase64ToImage(image.getSrc(), name + String.valueOf(i));
             String result = "Image %d is has specified: \n Height: %d; Width: %d".formatted(i, image.getHeight(), image.getWidth());
             System.out.println(result);
         }
 
+    }
+
+    private static void assertModelMetadata(JCas view) {
+        org.texttechnologylab.annotation.model.MetaData model = JCasUtil.selectSingle(
+                view, org.texttechnologylab.annotation.model.MetaData.class);
+        Assertions.assertEquals("face-anon-simple", model.getModelName());
+        Assertions.assertFalse(model.getModelVersion().isBlank());
+        Assertions.assertEquals("https://huggingface.co/hkung/face-anon-simple", model.getSource());
     }
 
     private void createVideoCas() throws IOException, UIMAException {
@@ -317,6 +328,7 @@ public class AnonTest {
                 JCasUtil.select(cas.getView("output"), Video.class)
         );
         Assertions.assertEquals(1, outputVideos.size());
+        assertModelMetadata(cas.getView("output"));
 
         Video output = outputVideos.get(0);
         Assertions.assertFalse(output.getSrc().isBlank());
@@ -349,6 +361,7 @@ public class AnonTest {
                 JCasUtil.select(cas.getView("output"), Video.class)
         );
         Assertions.assertEquals(1, outputVideos.size());
+        assertModelMetadata(cas.getView("output"));
         Video output = outputVideos.get(0);
         Assertions.assertFalse(output.getSrc().isBlank());
         Assertions.assertTrue(output.getFps() > 0.0);
@@ -380,6 +393,7 @@ public class AnonTest {
                 JCasUtil.select(cas.getView("output"), Video.class)
         );
         Assertions.assertEquals(1, outputVideos.size());
+        assertModelMetadata(cas.getView("output"));
 
         Video output = outputVideos.get(0);
         Assertions.assertFalse(output.getSrc().isBlank());

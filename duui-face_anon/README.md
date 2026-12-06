@@ -10,6 +10,16 @@ It supports:
   - blackout
   - pixelate
 
+## Models
+
+- `simple`: [Face Anonymization Made Simple](https://github.com/hanweikung/face_anon_simple)
+- `deface`: [deface / CenterFace](https://github.com/ORB-HD/deface), blur, blackout and pixelation for images and videos
+- `yunet`: [YuNet / OpenCV](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet), blur, blackout and pixelation for images and videos
+- `mediapipe`: [MediaPipe / BlazeFace](https://developers.google.com/edge/mediapipe/solutions/vision/face_detector), blur, blackout and pixelation for images and videos
+- `retinaface`: [RetinaFace / ResNet50](https://github.com/serengil/retinaface), blur, blackout and pixelation for images and videos
+- `scrfd`: [SCRFD-10G / InsightFace](https://github.com/deepinsight/insightface/tree/master/detection/scrfd), blur, blackout and pixelation for images and videos; pretrained weights for non-commercial research only
+- `ultraface`: [UltraFace / RFB-640](https://github.com/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB), blur, blackout and pixelation for images and videos
+
 ## Parameters
 
 
@@ -74,6 +84,28 @@ public void testSingleFaceSimple() throws Exception {
 }
 ```
 
+## Build
+
+Select `MODEL_NAME=simple`, `MODEL_NAME=deface`, `MODEL_NAME=yunet`, `MODEL_NAME=mediapipe`, `MODEL_NAME=retinaface`, `MODEL_NAME=scrfd` or `MODEL_NAME=ultraface` in `docker-build.sh`, then run:
+
+```bash
+./docker-build.sh
+```
+
+For NVIDIA GPU servers, start the container with `docker run --gpus all ...`.
+Inference selects GPU when usable and falls back to CPU. CPU-only hosts need no GPU options.
+
+## Tests
+
+With the selected container running on port 9714 (JDK 21, Maven and FFmpeg required):
+
+```bash
+cd duui/test
+mvn -Dtest=UltraFaceTest test  # use the matching test class for the selected backend
+```
+
+Results are saved to `duui/test/target/test-output/<model>`.
+
 ## BibTex
 ```bibtex
 @inproceedings{Leonhardt:et:al:2023,
@@ -89,8 +121,8 @@ public void testSingleFaceSimple() throws Exception {
 }
 
 @misc{sittardt:2025,
-  author         = {Sittardt, Coco},
-  title          = {Simple Face Anonymization as {DUUI} Component},
+  author         = {Bagci, Mevlüt and Sittardt, Coco and Mehler, Alexander},
+  title          = {Face Anonymization Tools as {DUUI} Component},
   year           = {2026},
   howpublished   = {https://github.com/texttechnologylab/duui-uima/tree/main/duui-face-anon}
 }

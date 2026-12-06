@@ -33,6 +33,7 @@ from utils.anonymize_faces_in_image import anonymize_faces_in_image
 from utils.redact_faces import redact_faces_in_image
 from utils.types import ImageType, VideoType, DUUIResponse, DUUIRequest
 from utils.video import process_video
+from utils.device import torch_device
 
 
 
@@ -235,10 +236,12 @@ def b64_to_pil(b64_str):
 
 
 def init():
-    global logger
+    global logger, device
 
     logging.basicConfig(level=logging.DEBUG)
     logger = logging.getLogger(__name__)
+    device = torch.device(torch_device())
+    logger.info("Simple inference uses %s", device)
 
 
 
@@ -313,33 +316,34 @@ _pipelines = _PipelineCache()
 
 def load_pipeline(clip_model, diffusion_model, token, ttl, maxsize):
     """Return a cached ``(pipe, fa)`` tuple for the given models, loading it if needed."""
-    def load():
+    def build(target_device):
+        dtype = torch.float16 if target_device == "cuda" else torch.float32
         logger.info("Loading pipeline: clip_model=%s diffusion_model=%s", clip_model, diffusion_model)
         # SFD (likely best results, but slower)
         fa = face_alignment.FaceAlignment(
-            face_alignment.LandmarksType.TWO_D, face_detector="sfd"
+            face_alignment.LandmarksType.TWO_D, face_detector="sfd", device=target_device
         )
         face_model_id = "hkung/face-anon-simple"
         unet = UNet2DConditionModel.from_pretrained(
-            face_model_id, subfolder="unet", use_safetensors=True, token=token, torch_dtype=torch.float16
+            face_model_id, subfolder="unet", use_safetensors=True, token=token, torch_dtype=dtype
         )
         referencenet = ReferenceNetModel.from_pretrained(
-            face_model_id, subfolder="referencenet", use_safetensors=True, token=token, torch_dtype=torch.float16
+            face_model_id, subfolder="referencenet", use_safetensors=True, token=token, torch_dtype=dtype
         )
         conditioning_referencenet = ReferenceNetModel.from_pretrained(
-            face_model_id, subfolder="conditioning_referencenet", use_safetensors=True, token=token, torch_dtype=torch.float16
+            face_model_id, subfolder="conditioning_referencenet", use_safetensors=True, token=token, torch_dtype=dtype
         )
         vae = AutoencoderKL.from_pretrained(
-            diffusion_model, subfolder="vae", use_safetensors=True,token=token, torch_dtype=torch.float16
+            diffusion_model, subfolder="vae", use_safetensors=True,token=token, torch_dtype=dtype
         )
         scheduler = DDPMScheduler.from_pretrained(
             diffusion_model, subfolder="scheduler", use_safetensors=True, token=token)
 
         feature_extractor = CLIPImageProcessor.from_pretrained(
-            clip_model, use_safetensors=True, token=token, torch_dtype=torch.float16
+            clip_model, use_safetensors=True, token=token, torch_dtype=dtype
         )
         image_encoder = CLIPVisionModel.from_pretrained(
-            clip_model, use_safetensors=True, token=token, torch_dtype=torch.float16
+            clip_model, use_safetensors=True, token=token, torch_dtype=dtype
         )
 
 
@@ -352,8 +356,19 @@ def load_pipeline(clip_model, diffusion_model, token, ttl, maxsize):
             image_encoder=image_encoder,
             scheduler=scheduler,
         )
-        pipe = pipe.to("cuda")
+        pipe = pipe.to(target_device)
         return pipe, fa
+
+    def load():
+        target_device = torch_device()
+        try:
+            return build(target_device)
+        except RuntimeError:
+            if target_device == "cpu":
+                raise
+            logger.warning("Simple GPU initialization failed; retrying on CPU", exc_info=True)
+            torch.cuda.empty_cache()
+            return build("cpu")
 
     return _pipelines.get((clip_model, diffusion_model), load, ttl=ttl, maxsize=maxsize)
 
@@ -494,7 +509,7 @@ def post_process(request:DUUIRequest)-> DUUIResponse:
                 clip_model, diffusion_model, hf_token,
                 ttl=request.model_ttl_seconds, maxsize=request.model_cache_size,
             )
-            generator = torch.Generator(device="cuda").manual_seed(seed)
+            generator = torch.Generator(device=pipe._execution_device).manual_seed(seed)
         # selection between the different anon types:
         # options: single_align, multiple_align, swap, redact
 
@@ -600,7 +615,7 @@ def post_process(request:DUUIRequest)-> DUUIResponse:
                 blur = 51
             video_face_alignment = face_alignment.FaceAlignment(
                 face_alignment.LandmarksType.TWO_D,
-                face_detector="sfd",
+                face_detector="sfd", device=torch_device(),
             )
 
         def process_video_frame(frame: Image.Image) -> Image.Image:
@@ -667,7 +682,10 @@ def post_process(request:DUUIRequest)-> DUUIResponse:
         return DUUIResponse(
             output_images=output_images,
             output_videos=output_videos,
-            out_errors = errors_out
+            out_errors = errors_out,
+            model_name="face-anon-simple",
+            model_version="unversioned",
+            model_source="https://huggingface.co/hkung/face-anon-simple",
         )
     except Exception as ex:
         logger.exception(ex)
