@@ -46,7 +46,7 @@ number,group,measure_2011,labels_v3,labels_en,labels_de,excluded,note
 45,Connections between sentences,Dissimilarity of parts of speech between sentences,SYNMEDpos,SYNMEDpos,SYNMEDpos,,
 46,Connections between sentences,Dissimilarity of words between sentences,SYNMEDwrd,SYNMEDwrd,SYNMEDwrd,,
 47,Connections between sentences,Causal cohesion,SMCAUSr,SMCAUSr_WN_DIMLEXeng_GUM,SMCAUSr_GN_DIMLEX,,
-48,Connections between sentences,Intentional cohesion,SMINTEr,SMINTEr_WN_LLMlist,SMINTEr_GN_LLMlist,,"excluded until 0.6.0 (undefined for 71% of CLEAR with 0.2.0's particles / verbs); since 0.6.0 particles / (verbs + 1), always defined (decided 2026-11-04)"
+48,Connections between sentences,Intentional cohesion,SMINTEr,SMINTEr_WN,SMINTEr_GN,,"excluded until 0.6.0 (undefined for 71% of CLEAR with 0.2.0's particles / verbs); since 0.6.0 particles / (verbs + 1), always defined (decided 2026-11-04)"
 49,Connections between sentences,Verb overlap—adjacent,SMCAUSwn,SMCAUSwn_WN,SMCAUSwn_GN,,
 50,Connections between sentences,LSA verb overlap—adjacent sentences,SMCAUSlsa,SMCAUSlsa_EMB_SPACYlg,SMCAUSlsa_EMB_SPACYlg,,spaCy lg vectors instead of TASA LSA space
 51,Connections between sentences,Temporal cohesion,SMTEMP,SMTEMP_LLMlist,SMTEMP_LLMlist_GN,,
