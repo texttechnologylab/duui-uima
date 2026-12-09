@@ -7,7 +7,7 @@ RUN mvn -q -DskipTests package dependency:copy-dependencies \
 
 FROM python:3.11-slim
 
-RUN apt-get update && apt-get install --yes --no-install-recommends ffmpeg git openjdk-21-jre-headless \
+RUN apt-get update && apt-get install --yes --no-install-recommends curl ffmpeg git openjdk-21-jre-headless \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -17,5 +17,5 @@ COPY src/main/python/ .
 COPY --from=java-build /build/target/classes /app/java/classes
 COPY --from=java-build /build/lib /app/java/lib
 
-EXPOSE 9715
-CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "9715"]
+EXPOSE 9714
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "9714"]
